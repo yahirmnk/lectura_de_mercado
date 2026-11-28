@@ -6,7 +6,7 @@ tags: [contexto, plan]
 Regla: primero que todo funcione de punta a punta, después pulir.
 
 ## Sábado 28 nov · Base y datos
-- [ ] Repositorio en GitHub con este kit
+- [x] Repositorio en GitHub con este kit
 - [ ] `uv sync` y `docker compose up db` funcionando en local
 - [ ] Bucket S3 creado en Learner Lab
 - [ ] ETL: yfinance (^GSPC, ^IXIC, SPY, QQQ, VOO, ^VIX)

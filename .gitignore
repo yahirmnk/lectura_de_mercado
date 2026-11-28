@@ -20,8 +20,7 @@ models/
 !data/instrumentos_bancarios.csv
 
 # Obsidian (configuración personal)
-vault/.obsidian/workspace*
-vault/.obsidian/cache
+vault/.obsidian/
 vault/.trash/
 
 # Claude Code (configuración personal)
