@@ -1,0 +1,35 @@
+# Secretos
+.env
+.env.*
+!.env.example
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Datos y modelos locales (viven en S3)
+data/raw/
+data/processed/
+models/
+*.joblib
+*.parquet
+!data/instrumentos_bancarios.csv
+
+# Obsidian (configuración personal)
+vault/.obsidian/workspace*
+vault/.obsidian/cache
+vault/.trash/
+
+# Claude Code (configuración personal)
+.claude/settings.local.json
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Archivos temporales para borrar
+_to_delete/

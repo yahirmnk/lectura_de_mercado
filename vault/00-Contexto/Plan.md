@@ -1,0 +1,41 @@
+---
+tags: [contexto, plan]
+---
+# Plan de trabajo (exposición: miércoles 2 de diciembre)
+
+Regla: primero que todo funcione de punta a punta, después pulir.
+
+## Sábado 28 nov · Base y datos
+- [ ] Repositorio en GitHub con este kit
+- [ ] `uv sync` y `docker compose up db` funcionando en local
+- [ ] Bucket S3 creado en Learner Lab
+- [ ] ETL: yfinance (^GSPC, ^IXIC, SPY, QQQ, VOO, ^VIX)
+- [ ] ETL: Banxico SIE (CETES 28, tasa objetivo, tipo de cambio, INPC)
+- [ ] ETL: FRED (Fed Funds, Treasury 10Y)
+- [ ] Limpieza + variables + carga a `raw/` y `processed/`
+
+## Domingo 29 nov · Modelo
+- [ ] Baseline (cuantiles históricos)
+- [ ] LightGBM cuantílico P10/P50/P90 con walk-forward
+- [ ] Optuna
+- [ ] Métricas: RMSE, R², pinball, cobertura
+- [ ] K-Means de instrumentos (Codo, Silueta, Davies-Bouldin)
+- [ ] Monte Carlo para el monto y plazo del usuario
+- [ ] Modelos `.joblib` en `s3://.../models/`
+
+## Lunes 30 nov · API e interfaz
+- [ ] Modelos SQLAlchemy + migración Alembic
+- [ ] Endpoints: /salud, /instrumentos, /simulaciones, /explicacion, /modelo/metricas
+- [ ] Streamlit: Inicio, Simulador, Comparador, Asistente IA, Modelo
+- [ ] Tema futurista aplicado en todas las páginas
+
+## Martes 1 dic · Nube y ensayo
+- [ ] Asistente LLM funcionando
+- [ ] Despliegue en EC2 con Elastic IP
+- [ ] README, diagrama, manual técnico
+- [ ] Revisión con `rubric-reviewer`
+- [ ] Video de respaldo de la demo
+- [ ] Ensayo con reparto de partes por integrante
+
+## Después de la exposición (si aplica)
+- [ ] Documento final (introducción, problema con datos de Puebla, objetivos, CRISP-DM)

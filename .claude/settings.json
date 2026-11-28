@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv sync:*)",
+      "Bash(uv run:*)",
+      "Bash(uv add:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(docker compose:*)",
+      "Bash(docker ps:*)",
+      "Bash(curl localhost:*)",
+      "Bash(aws s3 ls:*)",
+      "Bash(aws sts get-caller-identity:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(aws ec2:*)",
+      "Bash(aws s3 rm:*)",
+      "Bash(aws s3 rb:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(~/.aws/credentials)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/format_py.py"
+          }
+        ]
+      }
+    ]
+  }
+}
