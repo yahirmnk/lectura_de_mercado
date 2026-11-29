@@ -49,9 +49,9 @@ rama: mejoras
 - [x] pytest (285) y ruff en verde, EXP-008, CRISP-DM, bitácora y commit
 
 ## Cierre
-- [ ] Resumen final con las métricas de cada mejora y lo pendiente
-- [ ] Capturas actualizadas en `docs/capturas/`
-- [ ] DETENERSE
+- [x] Resumen final con las métricas de cada mejora y lo pendiente (abajo)
+- [x] Capturas actualizadas en `docs/capturas/`: inicio, simulador, comparador, asistente (Gemini), **estrategia** (nueva) y modelo
+- [x] DETENERSE (05:10). No iniciar trabajo adicional.
 
 ## Bitácora de incidentes
 _(fallos, reversiones y decisiones tomadas sin el usuario)_
@@ -60,3 +60,44 @@ _(fallos, reversiones y decisiones tomadas sin el usuario)_
 - **04:30 · Tarea programada DESHABILITADA** (`schtasks /Change /TN "ProyectaIA-reanudar" /DISABLE`). Esta sesión se reanudó sola a las 04:30, y si la tarea corría a las 04:40 habría abierto una segunda sesión con `--continue` sobre la misma conversación, con cambios simultáneos en los mismos archivos. No se borró. Para borrarla: `schtasks /Delete /TN "ProyectaIA-reanudar" /F`.
 
 - **00:45 · Mejora 1:** el clasificador de permisos rechazó dos veces el entrenamiento real (`uv run python -m ml.train_corto`) del agente ml-engineer. No se reintentó ni se rodeó: queda para el usuario. El código se conserva en commit (no rompe nada: 153 pruebas en verde y el modelo de 12 m sin cambios) en lugar de revertirlo, porque lo que falló fue un permiso, no el código. Se sigue con las partes que no dependen de ese entrenamiento.
+
+## Resumen final (29 nov, 05:10)
+Rama `mejoras`, de `d54287a` a la última. **Sin push, sin tocar `main` y sin AWS.** `pytest`: 285 passed (antes 126). `ruff` limpio.
+
+### Mejora 1 · Horizonte corto (1 y 3 meses): ⚠️ PARCIAL
+- **Hecho:**
+  - Código de entrenamiento (`ml/train_corto.py`) y 11 variables técnicas sin look-ahead.
+  - `simular(horizonte=...)`, con `largo_12m` idéntico al anterior.
+  - API: `horizonte`, `GET /simulaciones/horizontes` y migración `b3d1e7c2a4f5`.
+  - Selector de horizonte en el Simulador, el Comparador y el Asistente.
+- **Sin métricas.** ⛔ El entrenamiento real fue **bloqueado dos veces por el clasificador de permisos** y no se reintentó. Validación preliminar con 2 trials (no concluyente): a 1m el modelo supera al baseline en ≈4 %; a 3m, ≈ empate.
+- **Para el usuario:** `uv run python -m ml.train_corto` y `uv run python -m ml.train_corto --produccion` (unos 10 min). Después, reiniciar la API: la interfaz habilita sola los horizontes cortos.
+
+### Mejora 2 · Acciones individuales: ✅
+- **ETL:** MSFT, NVDA y WALMEX.MX (MXN; se descartan 49 días sin operación). Índices y ETFs sin cambios.
+- **Modelo** ([[EXP-006-acciones-v1]], test único):
+  - MSFT: el modelo **gana** (pinball 0.0494 contra 0.0527).
+  - NVDA: se usa el baseline (0.1299).
+  - WALMEX: el modelo **pierde** (0.0627 contra 0.0542; elección frágil en validación).
+- **K-Means** ([[EXP-007-kmeans-con-acciones]]): k = 6 (Silueta 0.455, DB 0.699). ⚠️ Los índices pasan de "moderado" a "moderado-conservador" y NVDA queda como "agresivo". **Revisar antes de la exposición.**
+- **Sesgo de supervivencia:** nota en el vault ([[Sesgo-de-supervivencia]]) y visible en el Simulador, el Comparador y el Asistente.
+
+### Mejora 3 · Backtest de estrategia: ✅
+- **Regla elegida en validación:** índice si P10 a 1m > −13 %; si no, CETES. Costo de 0.1 % → [[EXP-008-estrategia-v1]].
+- **^GSPC en MXN, validación** (2004-12 a 2022-08): estrategia +11.3 % anual (Sharpe 0.46, caída máxima −28.5 %) contra comprar y mantener +10.5 % (0.40, −33.6 %). Ganó por un solo episodio (2008-2009).
+- **Test** (2022-11 a 2025-10, una vez): **empata** con comprar y mantener (+17.6 %, Sharpe 0.53), porque la señal nunca se activó. CETES: +10.8 %.
+- **Lectura:** el P10 sirve como filtro de estrés extremo, no como *market timing*.
+- API `GET /estrategia/backtest` y página "Estrategia".
+
+### Pendientes para el usuario
+1. **Aprobar o ejecutar** el entrenamiento corto (ver Mejora 1) y registrar su EXP.
+2. **Decidir el K-Means:** quedarse con k = 6 con acciones, o fijar k = 3 / ampliar el rango de k.
+3. **Revisar y fusionar** la rama `mejoras` a `main` (y hacer push) cuando se apruebe.
+4. **Tarea programada `ProyectaIA-reanudar`:** está deshabilitada; borrarla con `schtasks /Delete /TN "ProyectaIA-reanudar" /F`.
+
+### Detalles menores detectados
+- En el mapa riesgo-rendimiento del Comparador, NVDA (≈38 % de rendimiento, ≈52 % de volatilidad) queda recortado en el borde y su etiqueta no se lee.
+- La `conclusion` de `/estrategia/backtest` trae las cifras en MXN aunque se pida USD (la lectura de la página sí usa USD).
+- `uv run alembic current` se queda colgado, aunque la BD y `alembic upgrade` funcionan; revisar `migrations/env.py`.
+- Aviso "Page not found" al abrir páginas de Streamlit por URL directa (pendiente desde el 28 nov).
+- La API y Streamlit quedaron **detenidos** (el sistema se quedó con poca memoria durante la noche). La BD en Docker sigue arriba.
