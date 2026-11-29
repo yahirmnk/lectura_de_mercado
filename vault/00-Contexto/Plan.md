@@ -7,7 +7,7 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 
 ## Sábado 28 nov · Base y datos
 - [x] Repositorio en GitHub con este kit
-- [ ] `uv sync` y `docker compose up db` funcionando en local
+- [x] `uv sync` y `docker compose up db` funcionando en local (puerto 5433)
 - [ ] Bucket S3 creado en Learner Lab
 - [x] ETL: yfinance (^GSPC, ^IXIC, SPY, QQQ, VOO, ^VIX)
 - [x] ETL: Banxico SIE (CETES 28, tasa objetivo, tipo de cambio, INPC)
@@ -24,8 +24,8 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 - [ ] Modelos `.joblib` en `s3://.../models/` (local en `models/v1/` ✔; falta S3)
 
 ## Lunes 30 nov · API e interfaz
-- [ ] Modelos SQLAlchemy + migración Alembic
-- [ ] Endpoints: /salud, /instrumentos, /simulaciones, /explicacion, /modelo/metricas
+- [x] Modelos SQLAlchemy + migración Alembic
+- [x] Endpoints: /salud, /instrumentos, /simulaciones, /explicacion, /modelo/metricas
 - [ ] Streamlit: Inicio, Simulador, Comparador, Asistente IA, Modelo
 - [ ] Tema futurista aplicado en todas las páginas
 

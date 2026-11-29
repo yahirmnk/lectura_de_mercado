@@ -14,7 +14,13 @@ Supuestos (documentados en vault/03-CRISP-DM/4-Modelado.md):
 - CETES 28: tasa vigente reinvertida cada 28 días (base 360), sin riesgo de mercado; se
   informa además el valor real descontando la inflación anual vigente (opcional).
 - Rendimientos de precio en USD: no incluye dividendos, comisiones, impuestos ni tipo de
-  cambio.
+  cambio. La salida incluye `nota_moneda`, una explicación breve de esto para el usuario.
+- Versión servida: `settings.model_version_produccion` (v2 = mismos hiperparámetros y
+  variables que v1, reentrenado con todos los datos; sus métricas válidas son las de v1).
+
+Uso desde la API (cargar una sola vez al inicio y reutilizar):
+    ctx = cargar_contexto(settings)                 # versión de producción
+    r = simular(10_000, 3, "SPY", settings=settings, contexto=ctx)
 """
 
 import math
@@ -28,6 +34,25 @@ from scipy.stats import norm
 
 from core.config import Settings, get_settings
 
+NOTA_MONEDA_MERCADO = (
+    "La proyección usa los cambios de precio del índice en dólares (USD): no incluye "
+    "dividendos ni el efecto del tipo de cambio peso-dólar, y el monto se trata como si "
+    "se invirtiera directamente en dólares."
+)
+NOTA_MONEDA_CETES = (
+    "La proyección está en pesos mexicanos (MXN) y es nominal: supone que el dinero se "
+    "reinvierte cada 28 días a la tasa de CETES vigente hoy, sin descontar inflación ni "
+    "impuestos."
+)
+
+
+def nota_moneda(instrumento: str, settings: Settings | None = None) -> str:
+    """Texto breve (para no expertos) sobre la moneda y el tipo de rendimiento proyectado."""
+    settings = settings or get_settings()
+    if instrumento.upper() == settings.cetes_instrument.upper():
+        return NOTA_MONEDA_CETES
+    return NOTA_MONEDA_MERCADO
+
 
 @dataclass
 class ContextoMC:
@@ -40,6 +65,7 @@ class ContextoMC:
     fechas_condiciones: dict[str, str] = field(default_factory=dict)
     alpha_bajo: float = 0.1
     alpha_alto: float = 0.9
+    version: str | None = None  # versión de modelo de la que salen los cuantiles
 
 
 def parametros_split_normal(
@@ -200,16 +226,22 @@ def construir_contexto(
     return ContextoMC(q_modelo, q_base, tasa, infl, fechas, alphas[0], alphas[-1])
 
 
-def cargar_contexto(settings: Settings, version: str | None = None) -> ContextoMC:
-    """Arma el contexto con los modelos de `models/<version>/` y los datos procesados."""
+def cargar_contexto(settings: Settings | None = None, version: str | None = None) -> ContextoMC:
+    """Arma el contexto con los modelos de `models/<version>/` y los datos procesados.
+
+    Sin `version` se usa `settings.model_version_produccion` (la versión servida). Pensado
+    para llamarse UNA vez al iniciar la API y pasar el resultado a `simular(contexto=...)`.
+    """
     from ml.data import cargar_features
     from ml.registry import cargar_artefactos, directorio_version
 
+    settings = settings or get_settings()
+    version = version or settings.model_version_produccion
     art = cargar_artefactos(directorio_version(settings, version))
     modelos = {a: art[f"p{round(a * 100)}"] for a in settings.ml_quantiles}
     ruta_macro = Path(settings.data_dir) / "processed" / "macro_disponible.parquet"
     macro = pd.read_parquet(ruta_macro) if ruta_macro.exists() else None
-    return construir_contexto(
+    contexto = construir_contexto(
         modelos,
         art["baseline"],
         art["metadata"]["variables"],
@@ -217,6 +249,8 @@ def cargar_contexto(settings: Settings, version: str | None = None) -> ContextoM
         macro,
         settings,
     )
+    contexto.version = str(art["metadata"].get("version", version))
+    return contexto
 
 
 @lru_cache(maxsize=4)
@@ -238,11 +272,13 @@ def simular(
     """Escenarios del valor final para `monto` invertido `plazo_anios` en `instrumento`.
 
     Devuelve P10/P50/P90 del valor final, probabilidad de perder dinero (valor final <
-    monto), rendimientos y la serie de trayectorias resumida para graficar.
+    monto), rendimientos, la serie de trayectorias resumida para graficar, `supuestos`,
+    `nota_moneda` (moneda y tipo de rendimiento, en lenguaje sencillo) y `version_modelo`.
+    Sin `contexto` carga (y guarda en caché) la versión `settings.model_version_produccion`.
     """
     settings = settings or get_settings()
     if contexto is None:
-        contexto = _contexto_cacheado(settings.model_version)
+        contexto = _contexto_cacheado(settings.model_version_produccion)
     n_sims = n_sims or settings.mc_n_sims
     semilla = settings.mc_seed if semilla is None else semilla
 
@@ -252,6 +288,8 @@ def simular(
         salida = simular_cetes(monto, plazo_anios, contexto.tasa_cetes, contexto.inflacion_anual)
         salida.update(instrumento=settings.cetes_instrument, indice=None)
         salida["supuestos"] = "Tasa vigente de CETES 28 reinvertida cada 28 días, sin ISR."
+        salida["nota_moneda"] = nota_moneda(settings.cetes_instrument, settings)
+        salida["version_modelo"] = contexto.version
         return salida
 
     from ml.data import indice_de_instrumento
@@ -284,5 +322,7 @@ def simular(
             f"siguientes: {settings.mc_following_years}. Split-normal en log-rendimiento, "
             "años i.i.d.; rendimiento de precio en USD sin dividendos ni comisiones."
         ),
+        nota_moneda=nota_moneda(instrumento, settings),
+        version_modelo=contexto.version,
     )
     return salida

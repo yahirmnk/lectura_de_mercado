@@ -1,6 +1,8 @@
 """Entrenamiento de ProyectaIA.
 
-Uso: `uv run python -m ml.train`
+Uso: `uv run python -m ml.train` (experimento evaluado)
+     `uv run python -m ml.train --produccion` (equivale a `python -m ml.train_produccion`:
+     reentrena con todos los datos usando variables e hiperparámetros de la versión base)
 
 1. Datos: ^GSPC e ^IXIC apilados; conjuntos de variables A (con tasa objetivo, 2008+),
    B (sin tasa objetivo ni spread CETES-objetivo, ~1992+) y C (B sin niveles de tasas).
@@ -388,4 +390,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+
+    if "--produccion" in sys.argv[1:]:
+        from ml.train_produccion import main as main_produccion
+
+        main_produccion()
+    else:
+        main()

@@ -1,6 +1,7 @@
 """Configuración central del proyecto. Única fuente de variables de entorno."""
 
 from functools import lru_cache
+from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -61,7 +62,11 @@ class Settings(BaseSettings):
 
     # --- ML: modelo supervisado (LightGBM cuantílico) ---
     models_dir: str = "models"
-    model_version: str = "v1"
+    model_version: str = "v1"  # versión que genera `ml.train` (experimento evaluado)
+    # Versión que se sirve (API / Monte Carlo por defecto) y versión evaluada de la que
+    # `ml.train_produccion` copia conjunto de variables e hiperparámetros.
+    model_version_produccion: str = "v2"
+    model_version_base_produccion: str = "v1"
     ml_target: str = "target_ret_12m"  # log-rendimiento futuro a 12 meses
     ml_horizon_days: int = 252
     ml_quantiles: list[float] = [0.1, 0.5, 0.9]
@@ -109,14 +114,30 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
+    llm_max_tokens: int = 700
+    llm_timeout_s: float = 20.0
+    llm_max_retries: int = 1
 
     api_url: str = "http://localhost:8000"
+    # --- API ---
+    db_connect_timeout_s: int = 3  # para que /salud no se quede colgado si la BD está caída
+    db_echo: bool = False
+    api_seed_on_startup: bool = True  # seed idempotente de instrumentos/modelos al arrancar
+    api_monto_max: float = 100_000_000.0  # tope razonable del monto (MXN o USD)
+    api_plazo_min_anios: float = 1.0
+    api_plazo_max_anios: float = 30.0
+    api_cors_origins: list[str] = ["http://localhost:8501", "http://127.0.0.1:8501"]
 
     @property
     def database_url(self) -> str:
-        """URL de conexión para SQLAlchemy (driver psycopg 3)."""
+        """URL de conexión para SQLAlchemy (driver psycopg 3).
+
+        Usuario y contraseña se codifican para soportar caracteres como @, : o /.
+        """
+        usuario = quote_plus(self.postgres_user)
+        contrasena = quote_plus(self.postgres_password)
         return (
-            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
+            f"postgresql+psycopg://{usuario}:{contrasena}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 

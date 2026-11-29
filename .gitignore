@@ -14,7 +14,7 @@ __pycache__/
 # Datos y modelos locales (viven en S3)
 data/raw/
 data/processed/
-models/
+/models/
 *.joblib
 *.parquet
 !data/instrumentos_bancarios.csv

@@ -8,7 +8,8 @@ actualizado: 2026-11-28
 Detalle de cada corrida en [[Resumen]] (05-Experimentos).
 
 ## Modelo vigente
-- **Experimento:** [[EXP-002-lgbm-conjunto-B]]. Es LightGBM cuantílico con el conjunto B, versión `v1`.
+- **Experimento evaluado:** [[EXP-002-lgbm-conjunto-B]]. Es LightGBM cuantílico con el conjunto B, versión `v1`. Las métricas de esta nota son de esta versión.
+- **Modelo de producción:** [[EXP-005-lgbm-produccion-v2]], versión `v2`. Usa el mismo conjunto y los mismos hiperparámetros, pero se reentrenó con todos los datos hasta 2025-11. No tiene métricas fuera de muestra propias, así que se reportan las de v1.
 - **Test:** del 2022-11-25 al 2025-11-25, con 1 506 filas. Las cifras están en escala log; las simples, entre paréntesis.
 
 | Métrica | Modelo | Baseline |

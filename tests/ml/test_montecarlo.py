@@ -87,3 +87,13 @@ def test_simular_mapea_etf_y_cetes(contexto, settings):
         simular(10_000, 1, "XYZ", settings=settings, contexto=contexto)
     with pytest.raises(ValueError):
         simular(-1, 1, "SPY", settings=settings, contexto=contexto)
+
+
+def test_nota_moneda_distinta_cetes_vs_etf(contexto, settings):
+    spy = simular(10_000, 3, "SPY", n_sims=500, settings=settings, contexto=contexto)
+    cetes = simular(10_000, 3, "CETES28", settings=settings, contexto=contexto)
+    for r in (spy, cetes):
+        assert isinstance(r["nota_moneda"], str) and r["nota_moneda"]
+    assert spy["nota_moneda"] != cetes["nota_moneda"]
+    assert "USD" in spy["nota_moneda"] and "dividendos" in spy["nota_moneda"]
+    assert "MXN" in cetes["nota_moneda"]

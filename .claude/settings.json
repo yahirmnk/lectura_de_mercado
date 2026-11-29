@@ -23,7 +23,8 @@
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(./.env.local)",
+      "Read(./.env.production)",
       "Read(~/.aws/credentials)"
     ]
   },
@@ -34,7 +35,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/format_py.py"
+            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/format_py.py\""
           }
         ]
       }

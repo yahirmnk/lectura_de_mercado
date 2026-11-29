@@ -22,7 +22,7 @@ La bóveda está en `vault/`. Es la memoria entre sesiones.
 ## Stack (no cambiar sin un ADR)
 | Capa | Tecnología |
 |---|---|
-| Lenguaje | Python 3.12, gestor `uv` |
+| Lenguaje | Python 3.13, gestor `uv` (ver ADR-006) |
 | Datos | `yfinance`, API SIE de Banxico (`requests`), `fredapi` |
 | Procesamiento | `pandas`, `numpy`, `pyarrow` (parquet) |
 | ML | `scikit-learn`, `lightgbm` (regresión cuantílica), `optuna`, `shap`, `joblib` |
