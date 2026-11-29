@@ -37,9 +37,9 @@ rama: mejoras
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)
 - [x] ETL: MSFT, NVDA y WALMEX.MX (MXN) con las 49 columnas de features y targets. Se descartan 49 días sin operación de WALMEX. Índices y ETFs byte-idénticos. 198 pruebas en verde.
 - [x] Modelo: [[EXP-006-acciones-v1]]. Elegido por validación: MSFT modelo, NVDA baseline, WALMEX modelo. Test único: MSFT gana, WALMEX pierde. K-Means con k = 6 ([[EXP-007-kmeans-con-acciones]]): cambian las etiquetas, ⚠️ revisar.
-- [ ] Simulador, Comparador y K-Means
-- [ ] Sesgo de supervivencia: nota en el vault ✔ ([[Sesgo-de-supervivencia]]); falta la nota visible en la interfaz
-- [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit
+- [x] API (catálogo con 9 instrumentos, `nota_sesgo`, 503 para acciones con horizonte corto, métricas `acciones` y `kmeans_acciones`) e interfaz (Simulador, Comparador, Modelo, Asistente; WALMEX en MXN; 6 perfiles con color y forma). Integración verificada con datos reales.
+- [x] Sesgo de supervivencia: nota en el vault ✔ ([[Sesgo-de-supervivencia]]); nota visible en el Simulador, el Comparador y el Asistente ✔
+- [x] pytest (249) y ruff en verde, EXP-006 y EXP-007, CRISP-DM, bitácora y commit
 
 ## Mejora 3 · Backtest de estrategia cuantitativa
 - [ ] Predicciones fuera de muestra (walk-forward) de P10 a 1 o 3 meses
@@ -55,5 +55,8 @@ rama: mejoras
 
 ## Bitácora de incidentes
 _(fallos, reversiones y decisiones tomadas sin el usuario)_
+
+- **~01:40 a 04:30 · Límite de uso:** los agentes de API e interfaz de la Mejora 2 se cortaron por el límite de 5 h. Se retomaron a las 04:30 con su avance guardado. El sistema detuvo la API (:8000) y Streamlit (:8501) por falta de memoria; no se reiniciaron.
+- **04:30 · Tarea programada DESHABILITADA** (`schtasks /Change /TN "ProyectaIA-reanudar" /DISABLE`). Esta sesión se reanudó sola a las 04:30, y si la tarea corría a las 04:40 habría abierto una segunda sesión con `--continue` sobre la misma conversación, con cambios simultáneos en los mismos archivos. No se borró. Para borrarla: `schtasks /Delete /TN "ProyectaIA-reanudar" /F`.
 
 - **00:45 · Mejora 1:** el clasificador de permisos rechazó dos veces el entrenamiento real (`uv run python -m ml.train_corto`) del agente ml-engineer. No se reintentó ni se rodeó: queda para el usuario. El código se conserva en commit (no rompe nada: 153 pruebas en verde y el modelo de 12 m sin cambios) en lugar de revertirlo, porque lo que falló fue un permiso, no el código. Se sigue con las partes que no dependen de ese entrenamiento.

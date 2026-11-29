@@ -1,4 +1,9 @@
-"""Modelo: métricas vs baseline, validación walk-forward, SHAP y K-Means (para el jurado)."""
+"""Modelo: métricas vs baseline, validación walk-forward, SHAP, acciones individuales y
+K-Means (para el jurado).
+
+Las secciones `acciones` y `kmeans_acciones` de /modelo/metricas son opcionales: con la API
+anterior la página muestra lo de antes (K-Means de v2, sin la sección de acciones).
+"""
 
 import pandas as pd
 import streamlit as st
@@ -7,9 +12,15 @@ from app.components import api
 from app.components.formato import (
     COBERTURA_NOMINAL,
     kmeans_df,
+    kmeans_vigente,
+    lectura_acciones,
     mejor_en,
+    normalizar_kmeans,
+    notas_texto,
     numero,
     pct,
+    tabla_acciones_test,
+    tabla_acciones_validacion,
     tabla_modelo_vs_baseline,
 )
 from app.components.graficas import (
@@ -53,7 +64,9 @@ def tabla_formateada(df: pd.DataFrame) -> pd.DataFrame:
 iniciar("Cómo se construyó y evaluó el modelo · transparencia para el jurado")
 m = cargar(api.metricas_modelo)
 metricas_test = m.get("metricas_test") or {}
-km = m.get("kmeans") or {}
+km, km_nuevo = kmeans_vigente(m)
+km_previo = normalizar_kmeans(m.get("kmeans"))
+acciones = m.get("acciones") if isinstance(m.get("acciones"), dict) else {}
 por_k = km.get("metricas_por_k") or []
 ks = sorted(int(f["k"]) for f in por_k) or [2, 6]
 
@@ -222,8 +235,80 @@ with s2:
     )
     st.markdown("\n".join(lineas) or "Sin datos de SHAP.")
 
+# --- Acciones individuales ---
+if acciones:
+    seccion("Acciones individuales · MSFT, NVDA y WALMEX.MX")
+    periodo_acc = acciones.get("periodo_test") or {}
+    st.markdown(
+        " ".join(
+            [
+                insignia(f"Versión {acciones.get('version') or '—'}", "acento"),
+                insignia("Solo largo plazo (12 meses)"),
+                insignia(f"Test {periodo_acc.get('inicio', '—')} → {periodo_acc.get('fin', '—')}"),
+                insignia("⚠ Sesgo de supervivencia", "aviso"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    lectura = lectura_acciones(acciones)
+    if lectura:
+        nota("\n".join(lectura), "aviso", "Lectura honesta · test único por acción")
+    a1, a2 = st.columns([1.3, 1])
+    with a1:
+        tabla_val_acc = tabla_acciones_validacion(acciones)
+        st.markdown("**Validación walk-forward · pinball media por alternativa (↓ mejor)**")
+        if tabla_val_acc.empty:
+            nota("No hay métricas de validación de acciones.", "aviso")
+        else:
+            st.dataframe(tabla_val_acc, hide_index=True, width="stretch")
+            st.caption(
+                "(a) cuantiles históricos propios de cada acción · (b) LightGBM apilado de las "
+                "3 acciones · (c) modelo de índices aplicado a la acción, solo como referencia "
+                "(vio esos periodos). ★ = alternativa elegida por acción, solo con validación."
+            )
+    with a2:
+        nota(
+            "Para cada acción se eligió, solo con la validación walk-forward, entre su "
+            "baseline histórico y el modelo apilado. Después se evaluó el test una sola vez, "
+            "sin reajustar nada (regla de validación tras usar el test). Por eso se reporta "
+            "también cuando la elección resultó peor en test.",
+            "info",
+            "¿Cómo se eligió?",
+        )
+    tabla_test_acc = tabla_acciones_test(acciones)
+    st.markdown("**Test único (fuera de muestra) · alternativa elegida vs baseline**")
+    if tabla_test_acc.empty:
+        nota("No hay métricas de test de acciones.", "aviso")
+    else:
+        st.dataframe(tabla_test_acc, hide_index=True, width="stretch")
+        st.caption(
+            "▲ Modelo = el modelo tiene menos pinball que el baseline · ▼ Baseline = el "
+            "baseline es mejor · ■ Usa el baseline = la acción no usa modelo."
+        )
+    for texto in notas_texto(acciones.get("notas")):
+        nota(texto, "info")
+
 # --- K-Means ---
-seccion("Perfiles de riesgo · K-Means")
+seccion("Perfiles de riesgo · K-Means" + (" · con acciones" if km_nuevo else ""))
+if km_nuevo:
+    st.markdown(
+        " ".join(
+            [
+                insignia(f"K-Means vigente: {km.get('version') or 'con acciones'}", "acento"),
+                insignia(f"k = {km.get('k_elegido') or '—'}"),
+                insignia(f"Anterior (sin acciones): k = {km_previo.get('k_elegido') or '—'}"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    nota(
+        str(
+            km.get("advertencia")
+            or "El k elegido cambió al agregar las acciones: revisa las métricas por k."
+        ),
+        "aviso",
+        "Advertencia del agrupamiento",
+    )
 dfk = kmeans_df(por_k, *rango_k)
 st.plotly_chart(kmeans_metricas(dfk, km.get("k_elegido")), width="stretch")
 q1, q2 = st.columns([1.2, 1])
@@ -258,12 +343,27 @@ if asign:
         if c in tabla_a
     ]
     tabla_a = tabla_a[columnas].copy()
+    if "perfil" in tabla_a:
+        tabla_a["perfil"] = tabla_a["perfil"].fillna("—")
     for c in ("rendimiento_anual", "volatilidad_anual"):
         if c in tabla_a:
             tabla_a[c] = [pct(v, 1) for v in tabla_a[c]]
     if "sharpe" in tabla_a:
         tabla_a["sharpe"] = [numero(v, 2) for v in tabla_a["sharpe"]]
     st.dataframe(tabla_a, hide_index=True, width="stretch")
+
+if km_nuevo and (km_previo.get("metricas_por_k") or km_previo.get("asignacion")):
+    with st.expander(f"K-Means anterior, sin acciones (k = {km_previo.get('k_elegido')})"):
+        dfp = kmeans_df(km_previo.get("metricas_por_k") or [], 1, 100)
+        if not dfp.empty:
+            st.dataframe(dfp.round(3), hide_index=True, width="stretch")
+        previos = [
+            {"instrumento": a.get("instrumento"), "perfil anterior": a.get("perfil")}
+            for a in km_previo.get("asignacion") or []
+        ]
+        if previos:
+            st.dataframe(pd.DataFrame(previos), hide_index=True, width="stretch")
+        st.caption(km_previo.get("justificacion") or "")
 
 st.caption(f"Cobertura nominal del intervalo P10–P90: {COBERTURA_NOMINAL:.0%}.")
 aviso()

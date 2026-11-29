@@ -25,7 +25,9 @@ router = APIRouter(prefix="/explicacion", tags=["Explicación (LLM)"])
         "pérdida y la nota de moneda de una simulación. Si hay `GEMINI_API_KEY`, la "
         "redacta Gemini (sin recomendaciones de compra o venta); si no hay llave o la llamada "
         "falla, devuelve una explicación de plantilla con los mismos números. El campo "
-        "`fuente` indica cuál se usó."
+        "`fuente` indica cuál se usó. En acciones individuales la explicación menciona el "
+        "sesgo de supervivencia y usa la moneda de la acción (MXN para WALMEX.MX). Al LLM "
+        "solo se envía una lista blanca de números y notas: nunca ids ni alias."
     ),
     responses={404: {"description": "La simulación no existe."}},
 )

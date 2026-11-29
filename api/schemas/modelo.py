@@ -27,6 +27,62 @@ class KMeansOut(BaseModel):
     asignacion: list[dict[str, Any]] = Field([], description="Perfil por instrumento.")
 
 
+class AccionesOut(BaseModel):
+    """Modelo de acciones individuales (MSFT, NVDA, WALMEX.MX): validación y test único."""
+
+    version_evaluada: str | None = Field(None, examples=["acciones-v1"])
+    version_produccion: str | None = Field(None, examples=["acciones-v1-prod"])
+    horizonte: str = Field("largo_12m", description="Único horizonte de las acciones.")
+    target: str | None = None
+    acciones: list[str] = []
+    monedas: dict[str, str] = Field({}, description="Moneda por acción (WALMEX.MX en MXN).")
+    criterio_eleccion: str | None = None
+    alternativas_candidatas: dict[str, str] = Field(
+        {}, description="(a) baseline propio, (b) LightGBM apilado, (c) referencia de índices."
+    )
+    alternativa_por_accion: dict[str, str] = Field(
+        {}, description="Alternativa elegida por validación walk-forward para cada acción."
+    )
+    periodo_test: dict[str, Any] | None = None
+    metricas_validacion: dict[str, Any] = Field(
+        {}, description="{global|acción: {baseline|modelo|referencia_indices: métricas}}."
+    )
+    metricas_test: dict[str, Any] = Field(
+        {}, description="{acción: {alternativa_elegida, baseline, modelo?: métricas}} (test único)."
+    )
+    resumen_test: dict[str, dict[str, Any]] = Field(
+        {}, description="Por acción: pinball de test del modelo y del baseline y si ganó."
+    )
+    conclusion: str = Field("", description="Lectura honesta del test, generada con los números.")
+    perdieron_en_test: list[str] = Field(
+        [], description="Acciones cuya alternativa elegida perdió contra su baseline en test."
+    )
+    nota_perdida_test: str | None = None
+    nota_sesgo: str | None = Field(None, description="Sesgo de supervivencia.")
+    nota_adr008: str | None = None
+    nota_produccion: str | None = None
+
+
+class KMeansAccionesOut(BaseModel):
+    """K-Means de perfiles de riesgo con acciones (el que usa GET /instrumentos)."""
+
+    version: str | None = Field(None, examples=["acciones-v1-prod"])
+    k_elegido: int | None = Field(None, examples=[6])
+    k_silueta_maxima: int | None = Field(None, description="k con la Silueta más alta.")
+    en_borde_del_rango: bool = Field(False, description="True si k está en un extremo del rango.")
+    justificacion: str | None = None
+    variables: list[str] = []
+    n_observaciones: int | None = None
+    metricas_por_k: list[dict[str, Any]] = Field(
+        [], description="Inercia (codo), Silueta y Davies-Bouldin por k."
+    )
+    perfiles: list[dict[str, Any]] = Field([], description="Perfil y métricas por instrumento.")
+    comparacion_version_previa: dict[str, Any] = {}
+    instrumentos_que_cambian_etiqueta: list[str] = []
+    advertencia: str = Field("", description="Borde del rango y cambio de etiquetas.")
+    nota: str | None = None
+
+
 class MetricasOut(BaseModel):
     """Métricas del modelo vigente (las válidas son las de la versión evaluada)."""
 
@@ -45,3 +101,9 @@ class MetricasOut(BaseModel):
     comparacion_conjuntos: dict[str, ConjuntoOut] = {}
     kmeans: KMeansOut
     shap_top: list[dict[str, Any]] = []
+    acciones: AccionesOut | None = Field(
+        None, description="Acciones individuales (None si no hay metadata de acciones)."
+    )
+    kmeans_acciones: KMeansAccionesOut | None = Field(
+        None, description="K-Means con acciones, k = 6 (None si no existe)."
+    )

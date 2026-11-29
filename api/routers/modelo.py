@@ -23,7 +23,12 @@ router = APIRouter(prefix="/modelo", tags=["Modelo"])
         "cobertura P10-P90), comparación de conjuntos de variables A/B/C, K-Means (k elegido "
         "con Codo, Silueta y Davies-Bouldin) y top de importancia SHAP. Incluye la nota de "
         "que producción usa la versión reentrenada con todos los datos y una conclusión "
-        "honesta del desempeño."
+        "honesta del desempeño.\n\n"
+        "Sección `acciones`: validación walk-forward por alternativa y acción, alternativa "
+        "elegida, test único por acción (modelo y baseline), conclusión (WALMEX.MX pierde en "
+        "test) y nota de sesgo de supervivencia. Sección `kmeans_acciones`: K-Means con "
+        "acciones (k elegido, métricas por k, perfiles por instrumento y la advertencia de que "
+        "k = 6 está en el borde del rango y cambia las etiquetas)."
     ),
     responses={503: {"description": "Metadata del modelo no disponible."}},
 )

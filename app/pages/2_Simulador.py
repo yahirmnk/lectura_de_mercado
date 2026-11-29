@@ -4,6 +4,9 @@ inflación.
 Horizontes: largo plazo (modelo de 12 meses encadenado a varios años) o corto plazo (1 o 3
 meses, modelo propio con variables técnicas). Los cortos no disponibles se muestran con una
 nota amable, nunca con un error.
+
+Acciones individuales (MSFT, NVDA, WALMEX.MX): solo largo plazo, en su moneda (WALMEX.MX en
+MXN) y siempre con la nota de sesgo de supervivencia.
 """
 
 import pandas as pd
@@ -11,18 +14,26 @@ import streamlit as st
 
 from app.components import api
 from app.components.formato import (
-    PERFILES,
+    TIPOS,
     dinero,
+    es_accion,
     es_corto,
     es_numero,
     etiqueta_instrumento,
     filtrar_instrumentos,
     flecha,
+    horizonte_permitido,
+    instrumento_disponible,
     meses_texto,
+    moneda_simulacion,
+    nombre_perfil,
     pct,
     pct_flecha,
+    perfiles_catalogo,
     plazo_simulacion,
     rendimiento_real,
+    sugerencia_referencia,
+    texto_sesgo,
     valor_inflacion,
 )
 from app.components.graficas import abanico
@@ -30,7 +41,12 @@ from app.components.pagina import cargar, detener_con_error, iniciar
 from app.components.theme import aviso, insignia, kpi, nota, seccion
 
 CETES = "CETES28"
-TIPOS = {"indice": "Índice", "etf": "ETF", "bancario": "Bancario"}
+NOTA_ACCION_SOLO_LARGO = (
+    "Las acciones individuales solo tienen proyección de largo plazo (modelo de 12 meses): "
+    "sus modelos de 1 y 3 meses no se entrenaron. Te mostramos el largo plazo; para el "
+    "corto plazo elige un índice, un ETF o CETES."
+)
+TITULO_SESGO = "Acción individual · sesgo de supervivencia y riesgo concentrado"
 EXPLICACION_HORIZONTE = {
     "largo": (
         "Proyección a varios años: el primer año usa el modelo de 12 meses con las condiciones "
@@ -49,7 +65,9 @@ EXPLICACION_HORIZONTE = {
 }
 
 iniciar("Simulador de escenarios · ¿cuánto podría valer tu inversión?")
-catalogo = cargar(api.instrumentos)
+catalogo_completo = cargar(api.instrumentos)
+catalogo = [i for i in catalogo_completo if instrumento_disponible(i)] or catalogo_completo
+no_disponibles = [i["clave"] for i in catalogo_completo if i not in catalogo]
 claves_validas = {i["clave"] for i in catalogo}
 
 estado = st.session_state.setdefault(
@@ -67,18 +85,20 @@ with st.sidebar:
     st.markdown('<div class="pa-section">// Filtros · Simulador</div>', unsafe_allow_html=True)
     perfiles = st.multiselect(
         "Perfil de riesgo (K-Means)",
-        PERFILES,
+        perfiles_catalogo(catalogo),
         default=[],
-        format_func=str.capitalize,
+        format_func=nombre_perfil,
         placeholder="Todos los perfiles",
     )
     tipos = st.multiselect(
         "Tipo de instrumento",
-        list(TIPOS),
+        [t for t in TIPOS if any(i.get("tipo") == t for i in catalogo)] or list(TIPOS),
         default=[],
-        format_func=TIPOS.get,
+        format_func=lambda t: TIPOS.get(t, t),
         placeholder="Todos los tipos",
     )
+    if no_disponibles:
+        st.caption(f"No disponibles por ahora: {', '.join(no_disponibles)}.")
     comparar_cetes = st.toggle("Comparar contra CETES 28", value=True)
     ver_muestras = st.toggle("Mostrar trayectorias simuladas", value=False)
 
@@ -89,6 +109,16 @@ if perfiles or tipos:
 por_clave = {i["clave"]: i for i in catalogo}
 claves = [i["clave"] for i in opciones]
 
+inst_actual = por_clave.get(estado["instrumento"])
+
+
+def _etiqueta_horizonte(c: str) -> str:
+    """Etiqueta del horizonte; marca los que no aplican a la acción elegida."""
+    if not horizonte_permitido(inst_actual, c):
+        return f"{horizontes[c]['etiqueta']} · no disponible para acciones"
+    return horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
+
+
 if "horizonte_simulador" not in st.session_state:  # restaura la elección al volver
     st.session_state["horizonte_simulador"] = estado["horizonte"]
 horizonte = st.radio(
@@ -96,15 +126,19 @@ horizonte = st.radio(
     list(horizontes),
     key="horizonte_simulador",
     horizontal=True,
-    format_func=lambda c: (
-        horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
-    ),
-    help="El largo plazo proyecta a varios años; el corto plazo, a 1 o 3 meses.",
+    format_func=_etiqueta_horizonte,
+    help="El largo plazo proyecta a varios años; el corto plazo, a 1 o 3 meses. Las acciones "
+    "individuales solo admiten el largo plazo.",
 )
 estado["horizonte"] = horizonte
 info_h = horizontes[horizonte]
 corto = horizonte != api.HORIZONTE_LARGO
-if not info_h["disponible"]:
+if corto and not horizonte_permitido(inst_actual, horizonte):
+    # Acción individual con horizonte corto: se usa el largo plazo con una nota amable.
+    nota(NOTA_ACCION_SOLO_LARGO, "info", f"{info_h['etiqueta']} · solo índices, ETFs y CETES")
+    horizonte, corto = api.HORIZONTE_LARGO, False
+    info_h = horizontes[horizonte]
+elif not info_h["disponible"]:
     nota(
         f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Mientras tanto, elige «"
         f"{horizontes[api.HORIZONTE_LARGO]['etiqueta']}» para proyectar tu inversión.",
@@ -128,7 +162,7 @@ with st.form("form_simulador", border=False):
         )
     with f2:
         monto = st.number_input(
-            "Monto a invertir",
+            f"Monto a invertir ({(inst_actual or {}).get('moneda') or 'USD'})",
             min_value=100.0,
             max_value=100_000_000.0,
             value=float(estado["monto"]),
@@ -158,10 +192,17 @@ with st.form("form_simulador", border=False):
     with f4:
         enviado = st.form_submit_button("▶ Simular", width="stretch")
 if enviado:
+    h_elegido = st.session_state["horizonte_simulador"]
+    nuevo = por_clave[instrumento]
+    cambia_horizonte = horizonte_permitido(inst_actual, h_elegido) != horizonte_permitido(
+        nuevo, h_elegido
+    )
+    cambia_moneda = (inst_actual or {}).get("moneda") != nuevo.get("moneda")
     estado.update(monto=monto, plazo=plazo, instrumento=instrumento)
+    if cambia_horizonte or cambia_moneda:  # el horizonte o la moneda del formulario cambian
+        st.rerun()
 
 inst = por_clave[estado["instrumento"]]
-moneda = inst.get("moneda", "USD")
 with st.spinner("Simulando 10,000 escenarios…"):
     if corto:
         try:
@@ -182,6 +223,8 @@ with st.spinner("Simulando 10,000 escenarios…"):
     else:
         sim = cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], estado["instrumento"])
 st.session_state["ultima_simulacion_id"] = sim["id"]
+moneda = moneda_simulacion(sim, inst)
+accion = es_accion(inst) or es_accion(sim)
 
 es_cetes = sim["instrumento"] == CETES
 comparacion = None
@@ -213,7 +256,19 @@ st.markdown(
                 f"Horizonte corto · {plazo_txt}" if sim_corto else "Horizonte largo · 12 meses",
                 "aviso" if sim_corto else "acento",
             ),
+            *([insignia("⚠ Acción individual", "aviso")] if accion else []),
             insignia(f"Perfil {inst.get('perfil_riesgo') or '—'}", "acento"),
+            *(
+                [
+                    insignia(
+                        "Año 1: modelo ML"
+                        if sim["alternativa_anio1"] == "modelo"
+                        else "Año 1: baseline histórico"
+                    )
+                ]
+                if sim.get("alternativa_anio1")
+                else []
+            ),
             insignia(f"Modelo {sim.get('version_modelo') or '—'}"),
             insignia(f"Condiciones al {sim.get('fecha_condiciones') or 'hoy'}"),
             insignia(f"{sim.get('n_sims') or 0:,} escenarios"),
@@ -222,6 +277,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.write("")
+if accion:
+    nota(
+        f"{texto_sesgo(sim, inst)}\n{sugerencia_referencia([sim['instrumento']], [moneda])}",
+        "aviso",
+        TITULO_SESGO,
+        destacada=True,
+    )
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     kpi(

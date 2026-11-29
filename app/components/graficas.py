@@ -8,21 +8,76 @@ from plotly.subplots import make_subplots
 
 from app.components.formato import (
     COBERTURA_NOMINAL,
+    ORDEN_PERFILES,
     curva_inflacion,
     eje_tiempo,
+    nombre_perfil,
+    perfiles_asignacion,
     trayectorias_df,
 )
-from app.components.theme import COLORES, estilo_figura
+from app.components.theme import COLORES, COLORES_PERFIL, PALETA_EXTRA, estilo_figura
 
-COLOR_PERFIL = {
-    "conservador": COLORES["acento"],
-    "moderado": COLORES["aviso"],
-    "agresivo": COLORES["baja"],
+COLOR_PERFIL = dict(COLORES_PERFIL)
+# Forma y patrón distintos por perfil: el color no es la única señal.
+SIMBOLO_PERFIL = {
+    "conservador": "circle",
+    "moderado-conservador": "square",
+    "moderado": "diamond",
+    "moderado-agresivo": "triangle-up",
+    "agresivo": "triangle-down",
+    "muy agresivo": "star",
 }
-# Forma distinta por perfil: el color no es la única señal.
-SIMBOLO_PERFIL = {"conservador": "circle", "moderado": "diamond", "agresivo": "triangle-up"}
+GLIFO_SIMBOLO = {
+    "circle": "●",
+    "square": "■",
+    "diamond": "◆",
+    "triangle-up": "▲",
+    "triangle-down": "▼",
+    "star": "★",
+    "cross": "✚",
+    "x": "✖",
+    "pentagon": "⬟",
+    "hexagon": "⬢",
+}
+SIMBOLOS_EXTRA = ("cross", "x", "pentagon", "hexagon")
+PATRON_PERFIL = {
+    "conservador": "",
+    "moderado-conservador": ".",
+    "moderado": "/",
+    "moderado-agresivo": "\\",
+    "agresivo": "x",
+    "muy agresivo": "+",
+}
+PATRONES_EXTRA = ("-", "|", "")
 COLOR_MODELO = COLORES["sube"]
 COLOR_BASELINE = COLORES["tenue"]
+
+
+def estilo_perfil(perfil: str) -> tuple[str, str, str]:
+    """(color, símbolo Plotly, patrón de barras) de un perfil; extensible a perfiles nuevos.
+
+    Los perfiles desconocidos reciben de forma estable colores y formas de reserva.
+    """
+    if perfil in COLOR_PERFIL:
+        return COLOR_PERFIL[perfil], SIMBOLO_PERFIL[perfil], PATRON_PERFIL[perfil]
+    if perfil == "sin perfil":
+        return COLORES["tenue"], "x", ""
+    i = sum(ord(c) for c in perfil)
+    return (
+        PALETA_EXTRA[i % len(PALETA_EXTRA)],
+        SIMBOLOS_EXTRA[i % len(SIMBOLOS_EXTRA)],
+        PATRONES_EXTRA[i % len(PATRONES_EXTRA)],
+    )
+
+
+def leyenda_perfiles(perfiles: list[str]) -> str:
+    """'● conservador, ■ moderado-conservador, …' para explicar las formas en texto."""
+    return ", ".join(f"{GLIFO_SIMBOLO.get(estilo_perfil(p)[1], '•')} {p}" for p in perfiles)
+
+
+def _orden_perfil(perfil: str) -> int:
+    """Posición del perfil de menor a mayor riesgo (desconocidos al final)."""
+    return ORDEN_PERFILES.index(perfil) if perfil in ORDEN_PERFILES else len(ORDEN_PERFILES)
 
 
 def _rgba(hex_color: str, alfa: float) -> str:
@@ -185,7 +240,10 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
     if df.empty:
         return estilo_figura(fig, 440)
     df["perfil_riesgo"] = df["perfil_riesgo"].fillna("sin perfil")
-    for perfil, grupo in df.groupby("perfil_riesgo", sort=False):
+    orden = sorted(df["perfil_riesgo"].unique(), key=lambda p: (_orden_perfil(p), p))
+    for perfil in orden:
+        grupo = df[df["perfil_riesgo"] == perfil]
+        color, simbolo, _ = estilo_perfil(perfil)
         fig.add_trace(
             go.Scatter(
                 x=grupo["volatilidad_anual"] * 100,
@@ -195,8 +253,8 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
                 textposition="top center",
                 marker=dict(
                     size=16,
-                    color=COLOR_PERFIL.get(perfil, COLORES["tenue"]),
-                    symbol=SIMBOLO_PERFIL.get(perfil, "x"),
+                    color=color,
+                    symbol=simbolo,
                     line=dict(color=COLORES["fondo"], width=1.5),
                 ),
                 name=f"Perfil {perfil}",
@@ -226,18 +284,18 @@ def composicion_perfiles(asignacion: list[dict[str, Any]], claves: list[str]) ->
     if df.empty or "instrumento" not in df:
         return estilo_figura(fig, 300)
     df = df[df["instrumento"].isin(claves)]
-    patrones = {"conservador": "", "moderado": "/", "agresivo": "x"}
-    for perfil in ("conservador", "moderado", "agresivo"):
+    for perfil in perfiles_asignacion(asignacion):
         col = f"prop_{perfil}"
         if col not in df:
             continue
+        color, _, patron = estilo_perfil(perfil)
         fig.add_trace(
             go.Bar(
                 y=df["instrumento"],
-                x=df[col] * 100,
+                x=df[col].fillna(0) * 100,
                 orientation="h",
-                name=perfil.capitalize(),
-                marker=dict(color=COLOR_PERFIL[perfil], pattern_shape=patrones[perfil]),
+                name=nombre_perfil(perfil),
+                marker=dict(color=color, pattern_shape=patron),
                 hovertemplate="%{y}: %{x:.0f}% de las ventanas<extra>" + perfil + "</extra>",
             )
         )

@@ -23,9 +23,9 @@ DESCRIPCION_HORIZONTE = (
 
 
 def instrumentos_validos() -> list[str]:
-    """Claves que acepta el simulador (índices, ETFs mapeados a su índice y CETES)."""
+    """Claves que acepta el simulador (índices, ETFs mapeados a su índice, CETES y acciones)."""
     s = get_settings()
-    return [*s.ml_train_tickers, *s.ml_etf_index_map, s.cetes_instrument]
+    return [*s.ml_train_tickers, *s.ml_etf_index_map, s.cetes_instrument, *s.yf_acciones]
 
 
 class SimulacionIn(BaseModel):
@@ -36,6 +36,8 @@ class SimulacionIn(BaseModel):
             "examples": [
                 {"monto": 10000, "plazo_anios": 3, "instrumento": "SPY"},
                 {"monto": 10000, "instrumento": "QQQ", "horizonte": "corto_3m"},
+                {"monto": 10000, "plazo_anios": 3, "instrumento": "NVDA"},
+                {"monto": 10000, "plazo_anios": 3, "instrumento": "WALMEX.MX"},
                 {"monto": 50000, "plazo_anios": 5, "instrumento": "CETES28", "alias": "inv-01"},
             ]
         }
@@ -45,7 +47,8 @@ class SimulacionIn(BaseModel):
         ...,
         gt=0,
         le=_S.api_monto_max,
-        description="Monto inicial a invertir (USD para índices/ETFs, MXN para CETES).",
+        description="Monto inicial a invertir (USD para índices, ETFs, MSFT y NVDA; MXN para "
+        "CETES28 y WALMEX.MX).",
         examples=[10000],
     )
     plazo_anios: float | None = Field(
@@ -62,8 +65,9 @@ class SimulacionIn(BaseModel):
     )
     instrumento: str = Field(
         ...,
-        description="Clave del instrumento (ver GET /instrumentos): "
-        + ", ".join(instrumentos_validos()),
+        description="Clave del instrumento (ver GET /instrumentos; insensible a mayúsculas): "
+        + ", ".join(instrumentos_validos())
+        + ". Las acciones individuales solo admiten el horizonte `largo_12m`.",
         examples=["SPY"],
     )
     usuario_id: uuid.UUID | None = Field(
@@ -81,10 +85,11 @@ class SimulacionIn(BaseModel):
     @field_validator("instrumento")
     @classmethod
     def validar_instrumento(cls, valor: str) -> str:
-        """Normaliza a mayúsculas y verifica que el instrumento exista."""
-        clave = valor.strip().upper()
+        """Normaliza a la clave canónica (sin distinguir mayúsculas) y verifica que exista."""
         validos = instrumentos_validos()
-        if clave not in validos:
+        canonicas = {v.upper(): v for v in validos}
+        clave = canonicas.get(valor.strip().upper())
+        if clave is None:
             raise ValueError(
                 f"Instrumento '{valor}' no disponible. Opciones: {', '.join(validos)}."
             )
@@ -168,6 +173,37 @@ class SimulacionOut(BaseModel):
         None,
         description="Solo corto: los mismos cuantiles según el baseline histórico.",
         examples=[{"q10": -0.065, "q50": 0.021, "q90": 0.081}],
+    )
+    tipo: str | None = Field(
+        None,
+        description="Tipo del instrumento: `indice`, `etf`, `accion` o `bancario`.",
+        examples=["accion"],
+    )
+    moneda: str | None = Field(
+        None,
+        description="Moneda de los montos (USD o MXN; WALMEX.MX y CETES28 en MXN).",
+        examples=["USD"],
+    )
+    nota_sesgo: str | None = Field(
+        None,
+        description="Solo acciones: aviso de sesgo de supervivencia y concentración (None en "
+        "índices, ETFs y CETES).",
+    )
+    alternativa_anio1: str | None = Field(
+        None,
+        description="Solo acciones: qué dio los cuantiles del año 1, `modelo` (LightGBM "
+        "apilado de acciones) o `baseline` (cuantiles históricos propios), según la "
+        "validación walk-forward. None en el resto.",
+        examples=["baseline"],
+    )
+    cuantiles_anio1_simple: dict[str, float] | None = Field(
+        None,
+        description="Largo plazo: rendimiento simple del año 1 en q10/q50/q90.",
+        examples=[{"q10": -0.36, "q50": 0.41, "q90": 1.90}],
+    )
+    cuantiles_siguientes_simple: dict[str, float] | None = Field(
+        None,
+        description="Largo plazo: rendimiento simple de los años siguientes en q10/q50/q90.",
     )
     trayectorias: TrayectoriasOut
     supuestos: str = Field(..., description="Supuestos del cálculo.")

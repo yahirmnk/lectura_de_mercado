@@ -11,12 +11,14 @@ from api.deps import get_estado, requerir_contexto
 from api.models import Simulacion
 from api.schemas.simulaciones import HorizontesOut, SimulacionIn, SimulacionOut
 from api.services.estado import EstadoModelos
-from api.services.horizontes import listar_horizontes
+from api.services.horizontes import MENSAJE_CORTO_NO_DISPONIBLE, listar_horizontes
 from api.services.instrumentos import buscar_instrumento
 from api.services.simulaciones import (
+    MENSAJE_ACCION_SOLO_LARGO,
     ErrorSimulacion,
     a_respuesta,
     crear_simulacion,
+    mensaje_accion_no_disponible,
     resolver_usuario,
 )
 from core.config import Settings, get_settings
@@ -59,22 +61,38 @@ def horizontes(estado: Annotated[EstadoModelos, Depends(get_estado)]) -> Horizon
         "el baseline histórico.\n"
         "- `horizonte = corto_3m` o `corto_1m`: el plazo es el horizonte (3 o 1 meses) y "
         "`plazo_anios` se ignora; se usan los modelos de corto plazo. La respuesta agrega "
-        "`cuantiles_horizonte_simple` y `cuantiles_base_simple`.\n\n"
+        "`cuantiles_horizonte_simple` y `cuantiles_base_simple`.\n"
+        "- Acciones individuales (`MSFT`, `NVDA`, `WALMEX.MX`; solo `largo_12m`): año 1 con "
+        "la alternativa elegida por validación walk-forward para cada acción (`modelo` "
+        "LightGBM apilado o `baseline` histórico propio, ver `alternativa_anio1`) y años "
+        "siguientes con el baseline propio. WALMEX.MX se proyecta en MXN. La respuesta trae "
+        "`nota_sesgo` (sesgo de supervivencia); en el resto de instrumentos es None.\n\n"
         "Devuelve escenarios P10/P50/P90, probabilidad de pérdida, rendimiento anualizado del "
-        "escenario central, `horizonte`, `plazo_meses`, trayectorias para graficar y supuestos. "
-        "Se guarda en la BD. Herramienta educativa. No constituye asesoría financiera."
+        "escenario central, `horizonte`, `plazo_meses`, `tipo`, `moneda`, trayectorias para "
+        "graficar y supuestos. Se guarda en la BD. Herramienta educativa. No constituye "
+        "asesoría financiera."
     ),
     responses={
         404: {"description": "Usuario anónimo o instrumento no registrado."},
         422: {"description": "Parámetros inválidos (monto, plazo, instrumento u horizonte)."},
         503: {
-            "description": "Modelo no cargado, horizonte corto sin modelos entrenados o BD no "
-            "disponible.",
+            "description": "Modelo no cargado, horizonte corto sin modelos entrenados, acción "
+            "con horizonte corto, acción sin modelos cargados o BD no disponible.",
             "content": {
                 "application/json": {
-                    "example": {
-                        "detail": "El horizonte de corto plazo aún no está disponible: los "
-                        "modelos no se han entrenado."
+                    "examples": {
+                        "corto_sin_modelos": {
+                            "summary": "Horizonte corto sin modelos",
+                            "value": {"detail": MENSAJE_CORTO_NO_DISPONIBLE},
+                        },
+                        "accion_corto": {
+                            "summary": "Acción con horizonte corto",
+                            "value": {"detail": MENSAJE_ACCION_SOLO_LARGO},
+                        },
+                        "accion_no_disponible": {
+                            "summary": "Acción sin modelos cargados",
+                            "value": {"detail": mensaje_accion_no_disponible("NVDA")},
+                        },
                     }
                 }
             },

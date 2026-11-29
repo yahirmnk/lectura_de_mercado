@@ -74,6 +74,59 @@ INSTRUMENTOS = [
     },
 ]
 
+NOTA_SESGO_API = (
+    "Acción individual: esta empresa se eligió sabiendo que hoy es exitosa (sesgo de "
+    "supervivencia de prueba)."
+)
+
+
+def _accion(
+    clave: str, nombre: str, moneda: str, perfil: str, rend: float, vol: float
+) -> dict[str, Any]:
+    """Instrumento falso de tipo acción con los campos nuevos de /instrumentos."""
+    return {
+        "clave": clave,
+        "nombre": nombre,
+        "tipo": "accion",
+        "moneda": moneda,
+        "indice_referencia": None,
+        "perfil_riesgo": perfil,
+        "pct_ventanas_agresivo": 0.6 if perfil == "agresivo" else 0.01,
+        "rendimiento_anual": rend,
+        "volatilidad_anual": vol,
+        "drawdown_maximo": -0.4,
+        "sharpe": 0.5,
+        "n_ventanas": 287,
+        "activo": True,
+        "disponible": True,
+        "horizontes": ["largo_12m"],
+        "nota_sesgo": NOTA_SESGO_API,
+    }
+
+
+ACCIONES = [
+    _accion(
+        "MSFT",
+        "Acción individual · software (EE. UU.)",
+        "USD",
+        "moderado-conservador",
+        0.149,
+        0.276,
+    ),
+    _accion(
+        "NVDA", "Acción individual · semiconductores (EE. UU.)", "USD", "agresivo", 0.381, 0.524
+    ),
+    _accion(
+        "WALMEX.MX",
+        "Acción individual · autoservicio (México)",
+        "MXN",
+        "moderado-conservador",
+        0.12,
+        0.25,
+    ),
+]
+MONEDA_ACCION = {a["clave"]: a["moneda"] for a in ACCIONES}
+
 METRICAS_MODELO = {
     "n": 100,
     "rmse_log": 0.135,
@@ -149,6 +202,83 @@ def metricas() -> dict[str, Any]:
             {"variable": "us10y", "mean_abs_shap": 0.0072, "proporcion": 0.19},
         ],
     }
+
+
+def _m(pinball: float, cobertura: float = 0.8) -> dict[str, float]:
+    """Métricas falsas mínimas para las acciones."""
+    return {
+        "pinball_media": pinball,
+        "rmse_log": 0.2,
+        "r2_log": -0.1,
+        "cobertura_p10_p90": cobertura,
+    }
+
+
+def metricas_nuevas() -> dict[str, Any]:
+    """/modelo/metricas con las secciones `acciones` y `kmeans_acciones` (API nueva)."""
+    m = metricas()
+    m["acciones"] = {
+        "version": "acciones-v1",
+        "alternativa_elegida": {"MSFT": "modelo", "NVDA": "baseline", "WALMEX.MX": "modelo"},
+        "metricas_validacion": {
+            "MSFT": {
+                "baseline": _m(0.0519),
+                "modelo": _m(0.0477),
+                "referencia_indices": _m(0.0538),
+            },
+            "NVDA": {"baseline": _m(0.1374), "modelo": _m(0.1543), "referencia_indices": _m(0.179)},
+            "WALMEX.MX": {
+                "baseline": _m(0.0417),
+                "modelo": _m(0.0409),
+                "referencia_indices": _m(0.0371),
+            },
+        },
+        "metricas_test": {
+            "MSFT": {"alternativa_elegida": "modelo", "baseline": _m(0.0527), "modelo": _m(0.0494)},
+            "NVDA": {"alternativa_elegida": "baseline", "baseline": _m(0.1299, 0.691)},
+            "WALMEX.MX": {
+                "alternativa_elegida": "modelo",
+                "baseline": _m(0.0542, 0.611),
+                "modelo": _m(0.0627),
+            },
+        },
+        "periodo_test": {"inicio": "2022-11-25", "fin": "2025-11-25"},
+        "notas": ["Nota de acciones de prueba."],
+    }
+    m["kmeans_acciones"] = {
+        "version": "acciones-v1-prod",
+        "k": 6,
+        "advertencia": "Advertencia K-Means de prueba: k = 6 en el borde del rango.",
+        "metricas_por_k": [
+            {"k": k, "inercia": 6000 / k, "silueta": 0.45, "davies_bouldin": 0.7}
+            for k in range(2, 7)
+        ],
+        "perfiles": [
+            {
+                "instrumento": "NVDA",
+                "perfil": "agresivo",
+                "rendimiento_anual": 0.381,
+                "volatilidad_anual": 0.524,
+                "sharpe": 0.74,
+                "prop_moderado-conservador": 0.08,
+                "prop_moderado": 0.10,
+                "prop_moderado-agresivo": 0.18,
+                "prop_agresivo": 0.40,
+                "prop_muy agresivo": 0.24,
+            },
+            {
+                "instrumento": "SPY",
+                "perfil": "moderado-conservador",
+                "rendimiento_anual": 0.094,
+                "volatilidad_anual": 0.183,
+                "sharpe": 0.24,
+                "prop_conservador": 0.05,
+                "prop_moderado-conservador": 0.65,
+                "prop_moderado": 0.30,
+            },
+        ],
+    }
+    return m
 
 
 def mercado() -> dict[str, Any]:
@@ -232,6 +362,20 @@ def simulacion(monto: float, plazo: float, instrumento: str) -> dict[str, Any]:
     }
 
 
+def simulacion_accion(monto: float, plazo: float, instrumento: str) -> dict[str, Any]:
+    """Simulación falsa de una acción (campos nuevos: tipo, moneda, nota_sesgo, alternativa)."""
+    sim = simulacion(monto, plazo, instrumento)
+    sim.update(
+        indice=None,
+        tipo="accion",
+        moneda=MONEDA_ACCION[instrumento],
+        nota_sesgo=NOTA_SESGO_API,
+        alternativa_anio1="baseline" if instrumento == "NVDA" else "modelo",
+        version_modelo="acciones-v1-prod",
+    )
+    return sim
+
+
 MESES_HORIZONTE = {"corto_3m": 3, "corto_1m": 1}
 
 
@@ -276,6 +420,8 @@ class APIFalsa:
         # None = la ruta /simulaciones/horizontes no existe (404), como en la API anterior.
         self.horizontes_disponibles: set[str] | None = None
         self.cuerpos_simulacion: list[dict[str, Any]] = []
+        # True = API anterior: sin acciones ni secciones nuevas en /modelo/metricas.
+        self.api_vieja = False
 
     def __call__(self, metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
         """Respuesta según método y ruta."""
@@ -289,11 +435,18 @@ class APIFalsa:
                 "bd_conectada": True,
             }
         if ruta == "/instrumentos":
-            return {"fuente": "bd", "instrumentos": INSTRUMENTOS}
+            if self.api_vieja:
+                return {"fuente": "bd", "instrumentos": INSTRUMENTOS}
+            return {
+                "fuente": "bd",
+                "instrumentos": INSTRUMENTOS + ACCIONES,
+                "version_kmeans": "acciones-v1-prod",
+                "k": 6,
+            }
         if ruta == "/mercado/resumen":
             return mercado()
         if ruta == "/modelo/metricas":
-            return metricas()
+            return metricas() if self.api_vieja else metricas_nuevas()
         if ruta == "/simulaciones/horizontes":
             if self.horizontes_disponibles is None:
                 raise api.ErrorAPI("Not Found", 404)
@@ -315,7 +468,11 @@ class APIFalsa:
             c = kwargs["json"]
             self.cuerpos_simulacion.append(dict(c))
             horizonte = c.get("horizonte", "largo_12m")
-            if horizonte == "largo_12m":
+            if c["instrumento"] in MONEDA_ACCION:
+                if horizonte != "largo_12m":
+                    raise api.ErrorAPI("Para acciones solo está disponible el largo plazo.", 503)
+                sim = simulacion_accion(c["monto"], c["plazo_anios"], c["instrumento"])
+            elif horizonte == "largo_12m":
                 sim = simulacion(c["monto"], c["plazo_anios"], c["instrumento"])
             elif horizonte in (self.horizontes_disponibles or set()):
                 sim = simulacion_corta(c["monto"], c["instrumento"], horizonte)

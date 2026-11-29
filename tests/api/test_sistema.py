@@ -21,7 +21,22 @@ def test_instrumentos_desde_bd_con_perfil(client: TestClient) -> None:
     datos = r.json()
     assert datos["fuente"] == "bd"
     por_clave = {i["clave"]: i for i in datos["instrumentos"]}
-    assert set(por_clave) == {"^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "CETES28"}
+    assert set(por_clave) == {
+        "^GSPC",
+        "^IXIC",
+        "SPY",
+        "VOO",
+        "QQQ",
+        "CETES28",
+        "MSFT",
+        "NVDA",
+        "WALMEX.MX",
+    }
+    # Sin artefactos de acciones: aparecen en el catálogo pero no se pueden simular.
+    assert por_clave["NVDA"]["disponible"] is False and por_clave["NVDA"]["horizontes"] == []
+    assert por_clave["SPY"]["disponible"] is True and por_clave["SPY"]["nota_sesgo"] is None
+    # Sin K-Means de acciones se cae al de producción (v2).
+    assert datos["version_kmeans"] == "v2"
     assert por_clave["CETES28"]["perfil_riesgo"] == "conservador"
     assert por_clave["CETES28"]["moneda"] == "MXN"
     assert por_clave["SPY"]["indice_referencia"] == "^GSPC"

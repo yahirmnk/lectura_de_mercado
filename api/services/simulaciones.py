@@ -8,14 +8,30 @@ from sqlalchemy.orm import Session
 
 from api.models import Prediccion, Simulacion, Usuario
 from api.schemas.comun import AVISO
+from api.services.catalogo import info_instrumento
 from api.services.horizontes import MENSAJE_CORTO_NO_DISPONIBLE
 from core.config import Settings
 from ml.montecarlo import (
     HORIZONTE_POR_DEFECTO,
     ContextoMC,
     HorizonteNoDisponibleError,
+    InstrumentoNoDisponibleError,
     simular,
+    ticker_accion,
 )
+
+MENSAJE_ACCION_SOLO_LARGO = (
+    "Para acciones individuales por ahora solo está disponible el horizonte de largo plazo "
+    "(12 meses)."
+)
+
+
+def mensaje_accion_no_disponible(accion: str) -> str:
+    """503 de una acción cuyos modelos no se cargaron al arrancar la API."""
+    return (
+        f"La acción {accion} no está disponible por ahora: no se cargaron sus modelos "
+        "(models/acciones-v1-prod). Puede simular índices, ETFs o CETES mientras tanto."
+    )
 
 
 class ErrorSimulacion(Exception):
@@ -70,7 +86,10 @@ def crear_simulacion(
     """Corre el Monte Carlo y guarda la simulación y su predicción.
 
     En los horizontes cortos `plazo_anios` se ignora: el plazo guardado es meses / 12.
-    Lanza `ErrorSimulacion` 503 si el horizonte corto no tiene modelos cargados.
+    Lanza `ErrorSimulacion` 503 si el horizonte corto no tiene modelos cargados, si se pide
+    una acción con horizonte corto o si los modelos de acciones no se cargaron. El resultado
+    guardado siempre trae `tipo`, `moneda`, `nota_sesgo` y `alternativa_anio1` (None salvo
+    en acciones).
     """
     if horizonte == HORIZONTE_POR_DEFECTO and plazo_anios is None:
         raise ErrorSimulacion("`plazo_anios` es obligatorio con el horizonte largo_12m.", 422)
@@ -84,13 +103,21 @@ def crear_simulacion(
             horizonte=horizonte,
         )
     except HorizonteNoDisponibleError as exc:
-        raise ErrorSimulacion(MENSAJE_CORTO_NO_DISPONIBLE, 503) from exc
+        es_accion = ticker_accion(clave, settings) is not None
+        mensaje = MENSAJE_ACCION_SOLO_LARGO if es_accion else MENSAJE_CORTO_NO_DISPONIBLE
+        raise ErrorSimulacion(mensaje, 503) from exc
+    except InstrumentoNoDisponibleError as exc:
+        raise ErrorSimulacion(mensaje_accion_no_disponible(clave), 503) from exc
     except (ValueError, KeyError) as exc:
         raise ErrorSimulacion(f"No se pudo simular {clave}: {exc}", 422) from exc
     salida = _limpiar(salida)
     plazo = float(salida["plazo_anios"])
     salida.setdefault("horizonte", horizonte)
     salida.setdefault("plazo_meses", 12.0 * plazo)
+    for k, v in info_instrumento(clave, settings).items():
+        salida.setdefault(k, v)
+    salida.setdefault("nota_sesgo", None)
+    salida.setdefault("alternativa_anio1", None)
     sim = Simulacion(
         id=uuid.uuid4(),
         usuario_id=usuario.id if usuario else None,
@@ -133,6 +160,10 @@ def a_respuesta(sim: Simulacion) -> dict[str, Any]:
         "p90": pred.p90 if pred else r["p90"],
         "prob_perdida": pred.prob_perdida if pred else r["prob_perdida"],
         "version_modelo": sim.version_modelo,
+        "tipo": r.get("tipo") or (sim.instrumento.tipo if sim.instrumento else None),
+        "moneda": r.get("moneda") or (sim.instrumento.moneda if sim.instrumento else None),
+        "nota_sesgo": r.get("nota_sesgo"),
+        "alternativa_anio1": r.get("alternativa_anio1"),
         "aviso": AVISO,
         "creado_en": sim.creado_en,
     }

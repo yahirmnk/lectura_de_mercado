@@ -16,6 +16,7 @@ class SaludOut(BaseModel):
                     "version_modelo": "v2",
                     "bd_conectada": True,
                     "horizontes_disponibles": ["largo_12m"],
+                    "acciones_disponibles": True,
                 }
             ]
         }
@@ -31,4 +32,9 @@ class SaludOut(BaseModel):
         description="Horizontes simulables ahora (ver GET /simulaciones/horizontes); vacía "
         "si el modelo no está cargado.",
         examples=[["largo_12m", "corto_3m", "corto_1m"]],
+    )
+    acciones_disponibles: bool = Field(
+        False,
+        description="True si se cargaron los modelos de acciones individuales (MSFT, NVDA, "
+        "WALMEX.MX; solo horizonte largo_12m).",
     )

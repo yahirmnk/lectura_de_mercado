@@ -18,6 +18,18 @@ COLORES = {
     "aviso": "#F5B841",
 }
 
+# Paleta de perfiles de riesgo (K-Means), de menor a mayor riesgo. Extensible: los perfiles
+# desconocidos toman colores de PALETA_EXTRA en orden. Cada perfil también tiene una forma.
+COLORES_PERFIL = {
+    "conservador": COLORES["acento"],
+    "moderado-conservador": "#60A5FA",
+    "moderado": COLORES["aviso"],
+    "moderado-agresivo": "#FB923C",
+    "agresivo": COLORES["baja"],
+    "muy agresivo": "#C084FC",
+}
+PALETA_EXTRA = ("#A3E635", "#F472B6", "#94A3B8", "#FDE047")
+
 AVISO_LEGAL = "Herramienta educativa. No constituye asesoría financiera."
 
 _CSS = Path(__file__).resolve().parent.parent / "styles" / "theme.css"
@@ -93,13 +105,17 @@ def kpi(
     )
 
 
-def nota(texto: str, tipo: str = "info", titulo: str = "") -> None:
-    """Panel de texto con borde de color. tipo: info | aviso | sube | baja."""
+def nota(texto: str, tipo: str = "info", titulo: str = "", destacada: bool = False) -> None:
+    """Panel de texto con borde de color. tipo: info | aviso | sube | baja.
+
+    `destacada` agrega fondo tenue y borde completo (advertencias importantes).
+    """
     icono = {"info": "ⓘ", "aviso": "⚠", "sube": "▲", "baja": "▼"}.get(tipo, "ⓘ")
     cabecera = f'<div class="pa-nota-titulo">{icono} {escape(titulo)}</div>' if titulo else ""
     cuerpo = escape(texto).replace("\n", "<br>")
     st.markdown(
-        f'<div class="pa-nota pa-nota-{tipo}">{cabecera}<div>{cuerpo}</div></div>',
+        f'<div class="pa-nota pa-nota-{tipo}{" pa-nota-destacada" if destacada else ""}"'
+        f' role="note">{cabecera}<div>{cuerpo}</div></div>',
         unsafe_allow_html=True,
     )
 

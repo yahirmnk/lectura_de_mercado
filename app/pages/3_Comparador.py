@@ -1,31 +1,50 @@
 """Comparador: varios instrumentos lado a lado y mapa riesgo-rendimiento (K-Means).
 
 Admite el mismo horizonte que el Simulador (largo o corto plazo); un horizonte corto no
-disponible se muestra con una nota amable.
+disponible se muestra con una nota amable. Las acciones individuales solo tienen largo plazo:
+en corto plazo se omiten con una nota. Si hay acciones, se muestra una vez la nota de sesgo de
+supervivencia arriba de los resultados.
 """
 
 import streamlit as st
 
 from app.components import api
 from app.components.formato import (
-    PERFILES,
+    NOTA_SESGO_PREDETERMINADA,
+    TIPOS,
     dinero,
+    es_accion,
     filtrar_instrumentos,
+    horizonte_permitido,
+    instrumento_disponible,
+    kmeans_vigente,
     meses_texto,
+    moneda_simulacion,
+    nombre_perfil,
     pct,
     pct_flecha,
+    perfiles_catalogo,
     plazo_texto,
     resumen_simulaciones,
+    sugerencia_referencia,
+    texto_sesgo,
 )
-from app.components.graficas import composicion_perfiles, mapa_riesgo, rango_escenarios
+from app.components.graficas import (
+    composicion_perfiles,
+    leyenda_perfiles,
+    mapa_riesgo,
+    rango_escenarios,
+)
 from app.components.pagina import cargar, detener_con_error, iniciar
 from app.components.theme import aviso, kpi, nota, seccion
 
-TIPOS = {"indice": "Índice", "etf": "ETF", "bancario": "Bancario"}
 PREDETERMINADOS = ["SPY", "QQQ", "CETES28"]
+TITULO_SESGO = "Acciones individuales · sesgo de supervivencia y riesgo concentrado"
 
 iniciar("Comparador · mismos monto y plazo, distintos instrumentos")
-catalogo = cargar(api.instrumentos)
+catalogo_completo = cargar(api.instrumentos)
+catalogo = [i for i in catalogo_completo if instrumento_disponible(i)] or catalogo_completo
+no_disponibles = [i["clave"] for i in catalogo_completo if i not in catalogo]
 por_clave = {i["clave"]: i for i in catalogo}
 
 # --- Filtros ---
@@ -33,18 +52,20 @@ with st.sidebar:
     st.markdown('<div class="pa-section">// Filtros · Comparador</div>', unsafe_allow_html=True)
     perfiles = st.multiselect(
         "Perfil de riesgo (K-Means)",
-        PERFILES,
+        perfiles_catalogo(catalogo),
         default=[],
-        format_func=str.capitalize,
+        format_func=nombre_perfil,
         placeholder="Todos los perfiles",
     )
     tipos = st.multiselect(
         "Tipo de instrumento",
-        list(TIPOS),
+        [t for t in TIPOS if any(i.get("tipo") == t for i in catalogo)] or list(TIPOS),
         default=[],
-        format_func=TIPOS.get,
+        format_func=lambda t: TIPOS.get(t, t),
         placeholder="Todos los tipos",
     )
+    if no_disponibles:
+        st.caption(f"No disponibles por ahora: {', '.join(no_disponibles)}.")
     orden = st.radio(
         "Ordenar resultados por",
         ["Central (P50)", "Probabilidad de pérdida", "Pesimista (P10)"],
@@ -95,7 +116,10 @@ with st.form("form_comparador", border=False):
             "Instrumentos a comparar",
             claves_disp,
             default=[c for c in estado["instrumentos"] if c in claves_disp] or claves_disp[:3],
-            format_func=lambda c: f"{c} · {por_clave[c].get('nombre', '')}",
+            format_func=lambda c: (
+                f"{c} · {por_clave[c].get('nombre', '')}"
+                + (" · Acción individual" if es_accion(por_clave[c]) else "")
+            ),
             max_selections=6,
         )
     with f2:
@@ -119,6 +143,18 @@ if enviado:
     estado.update(monto=monto, plazo=plazo, instrumentos=elegidos)
 
 seleccion = [c for c in estado["instrumentos"] if c in claves_disp]
+if corto:  # las acciones solo tienen largo plazo: se omiten con una nota amable
+    omitidas = [c for c in seleccion if not horizonte_permitido(por_clave.get(c), horizonte)]
+    if omitidas:
+        nota(
+            f"Las acciones individuales solo tienen proyección de largo plazo; se omiten de "
+            f"esta comparación de corto plazo: {', '.join(omitidas)}. Elige el largo plazo "
+            "para verlas junto a los demás instrumentos.",
+            "info",
+            "Acciones · solo largo plazo",
+        )
+        seleccion = [c for c in seleccion if c not in omitidas]
+acciones_sel = [c for c in seleccion if es_accion(por_clave.get(c))]
 if not seleccion:
     nota("Elige al menos un instrumento y presiona «Comparar».", "info")
 else:
@@ -152,6 +188,14 @@ else:
     }[orden]
     sims = sorted(sims, key=llave)
 
+    if acciones_sel:  # una sola vez, arriba de los resultados
+        sims_accion = [s for s in sims if s["instrumento"] in acciones_sel]
+        textos = {texto_sesgo(s, por_clave.get(s["instrumento"])) for s in sims_accion}
+        monedas = [moneda_simulacion(s, por_clave.get(s["instrumento"])) for s in sims_accion]
+        sugerencia = sugerencia_referencia([s["instrumento"] for s in sims_accion], monedas)
+        texto = textos.pop() if len(textos) == 1 else NOTA_SESGO_PREDETERMINADA
+        nota(f"{texto}\n{sugerencia}", "aviso", TITULO_SESGO, destacada=True)
+
     plazo_txt = meses_texto(info_h["meses"]) if corto else plazo_texto(float(estado["plazo"]))
     seccion(
         f"Lado a lado · monto {estado['monto']:,.0f} · {plazo_txt}"
@@ -159,12 +203,13 @@ else:
     )
     columnas = st.columns(len(sims))
     for col, s in zip(columnas, sims, strict=True):
-        moneda = por_clave.get(s["instrumento"], {}).get("moneda", "USD")
+        moneda = moneda_simulacion(s, por_clave.get(s["instrumento"]))
         rt50 = (s.get("rendimiento_total") or {}).get("p50")
         perfil = por_clave.get(s["instrumento"], {}).get("perfil_riesgo") or "—"
         with col:
             kpi(
-                f"{s['instrumento']} · {perfil}",
+                f"{s['instrumento']} · {perfil}"
+                + (" · acción" if es_accion(por_clave.get(s["instrumento"])) else ""),
                 dinero(s["p50"], moneda),
                 f"{pct_flecha(rt50)} central · prob. pérdida {pct(s['prob_perdida'], 0)}",
                 (rt50 or 0) >= 0,
@@ -173,18 +218,23 @@ else:
     st.write("")
     st.plotly_chart(rango_escenarios(sims), width="stretch")
 
-    tabla = resumen_simulaciones(sims)
+    tabla = resumen_simulaciones(sims, por_clave)
     for c in ("P10", "P50", "P90"):
         tabla[c] = [dinero(v, m) for v, m in zip(tabla[c], tabla["Moneda"], strict=True)]
     for c in ("Rend. P10", "Rend. P50", "Rend. P90", "Anual P50"):
         tabla[c] = [pct_flecha(v) for v in tabla[c]]
     tabla["Prob. pérdida"] = [pct(v, 0) for v in tabla["Prob. pérdida"]]
     st.dataframe(tabla, hide_index=True, width="stretch")
-    if len({por_clave.get(c, {}).get("moneda") for c in seleccion}) > 1:
+    if len(set(tabla["Moneda"])) > 1:
         nota(
             "Mezclas instrumentos en dólares (USD) y en pesos (MXN): compáralos por el "
             "rendimiento en porcentaje, no por el valor final. Los índices y ETFs no incluyen "
-            "dividendos ni el efecto del tipo de cambio.",
+            "dividendos ni el efecto del tipo de cambio."
+            + (
+                " Los precios de las acciones sí incluyen dividendos reinvertidos."
+                if acciones_sel
+                else ""
+            ),
             "aviso",
         )
 
@@ -195,10 +245,10 @@ with izq:
     st.plotly_chart(mapa_riesgo(disponibles), width="stretch")
 with der:
     try:
-        km = (api.metricas_modelo().get("kmeans")) or {}
+        km, _ = kmeans_vigente(api.metricas_modelo())
     except api.ErrorAPI:
         km = {}
-    if km:
+    if km and (km.get("k_elegido") or km.get("asignacion")):
         nota(
             f"Se agruparon ventanas móviles de 3 años de cada instrumento con K-Means "
             f"(k = {km.get('k_elegido')}) usando rendimiento, volatilidad, caída máxima y "
@@ -206,6 +256,8 @@ with der:
             "info",
             "¿Cómo se obtiene el perfil?",
         )
+        if km.get("advertencia"):
+            nota(str(km["advertencia"]), "aviso", "Advertencia del agrupamiento")
         st.plotly_chart(
             composicion_perfiles(km.get("asignacion") or [], claves_disp), width="stretch"
         )
@@ -213,8 +265,9 @@ with der:
         nota("Las métricas del agrupamiento no están disponibles en este momento.", "aviso")
 nota(
     "Cada punto es un instrumento: más a la derecha = más volátil (más riesgo); más arriba = "
-    "más rendimiento histórico. El color y la forma indican el perfil: ● conservador, "
-    "◆ moderado, ▲ agresivo. Rendimientos pasados no garantizan rendimientos futuros.",
+    "más rendimiento histórico. El color y la forma indican el perfil: "
+    f"{leyenda_perfiles(perfiles_catalogo(disponibles))}. Rendimientos pasados no garantizan "
+    "rendimientos futuros.",
     "info",
 )
 aviso()
