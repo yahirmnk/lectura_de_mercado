@@ -101,6 +101,21 @@ def metricas_modelo() -> dict[str, Any]:
     return solicitar("GET", "/modelo/metricas")
 
 
+CODIGOS_BACKTEST_NO_DISPONIBLE = (404, 503)
+MENSAJE_BACKTEST_NO_DISPONIBLE = (
+    "El backtest aún no está disponible. Cuando se genere el backtest de la estrategia, "
+    "esta página mostrará sus resultados."
+)
+
+
+@st.cache_data(ttl=3600, show_spinner="Cargando backtest de la estrategia…")
+def backtest_estrategia(ticker: str = "^GSPC", moneda: str = "MXN") -> dict[str, Any]:
+    """GET /estrategia/backtest (curvas, métricas y rejilla de la estrategia P10)."""
+    return solicitar(
+        "GET", "/estrategia/backtest", params={"ticker": ticker, "moneda": moneda.upper()}
+    )
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def obtener_simulacion(simulacion_id: str) -> dict[str, Any]:
     """GET /simulaciones/{id} (una simulación guardada no cambia: se puede cachear)."""

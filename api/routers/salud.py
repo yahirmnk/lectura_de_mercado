@@ -20,7 +20,8 @@ router = APIRouter(tags=["Sistema"])
     summary="Estado del servicio",
     description="Indica si la API responde, si el modelo de producción está cargado (y su "
     "versión), qué horizontes de proyección se pueden simular, si las acciones individuales "
-    "están disponibles y si PostgreSQL está accesible. Nunca falla aunque la BD esté caída.",
+    "están disponibles, si el backtest de la estrategia está cargado "
+    "y si PostgreSQL está accesible. Nunca falla aunque la BD esté caída.",
 )
 def salud(
     db: Annotated[Session, Depends(get_db)],
@@ -34,4 +35,5 @@ def salud(
         bd_conectada=bd_disponible(db),
         horizontes_disponibles=disponibles(estado.contexto),
         acciones_disponibles=estado.contexto is not None and estado.contexto.acciones is not None,
+        estrategia_disponible=estado.estrategia_disponible,
     )

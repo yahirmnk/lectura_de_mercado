@@ -411,6 +411,94 @@ def simulacion_corta(monto: float, instrumento: str, horizonte: str) -> dict[str
     return base
 
 
+def _serie(
+    rend: float, vol: float, sharpe: float | None, caida: float, ops: int, inv: float, acum: float
+) -> dict[str, Any]:
+    """Métricas falsas de una serie del backtest."""
+    return {
+        "n_meses": 212,
+        "rendimiento_anualizado": rend,
+        "volatilidad_anualizada": vol,
+        "sharpe": sharpe,
+        "caida_maxima": caida,
+        "operaciones": ops,
+        "operaciones_por_anio": ops / 17.7,
+        "pct_meses_invertido": inv,
+        "rendimiento_acumulado": acum,
+    }
+
+
+def _curva(inicio: str, fin: str, fuera: set[str]) -> list[dict[str, Any]]:
+    """Curva base 100 mensual; la estrategia pasa a CETES en los meses de `fuera` (AAAA-MM)."""
+    import pandas as pd
+
+    puntos: list[dict[str, Any]] = []
+    e = b = c = 100.0
+    for i, f in enumerate(pd.date_range(inicio, fin, freq="ME")):
+        if i:
+            b *= 1.008
+            c *= 1.005
+            e *= 1.005 if f.strftime("%Y-%m") in fuera else 1.008
+        puntos.append(
+            {
+                "fecha": f.strftime("%Y-%m-%d"),
+                "estrategia": e,
+                "comprar_mantener": b,
+                "cetes": c,
+                "invertido": None if i == 0 else f.strftime("%Y-%m") not in fuera,
+            }
+        )
+    return puntos
+
+
+def backtest(ticker: str = "^GSPC", moneda: str = "MXN") -> dict[str, Any]:
+    """Respuesta falsa de GET /estrategia/backtest con la forma de EXP-008."""
+    ajuste = 0.0 if moneda == "MXN" else -0.035
+    validacion = {
+        "inicio": "2004-12-31",
+        "fin": "2022-08-31",
+        "n_meses": 212,
+        "estrategia": _serie(0.1128 + ajuste, 0.1246, 0.46, -0.285, 3, 0.986, 5.61),
+        "comprar_mantener": _serie(0.1054 + ajuste, 0.1268, 0.40, -0.336, 1, 1.0, 4.88),
+        "cetes": _serie(0.0589, 0.0056, None, 0.0, 0, 0.0, 1.75),
+    }
+    igual = _serie(0.1758 + ajuste, 0.1270, 0.53, -0.123, 1, 1.0, 0.61)
+    test = {
+        "inicio": "2022-11-25",
+        "fin": "2025-10-31",
+        "n_meses": 35,
+        "estrategia": dict(igual),
+        "comprar_mantener": dict(igual),
+        "cetes": _serie(0.1082, 0.0040, None, 0.0, 0, 0.0, 0.35),
+    }
+    return {
+        "version": "estrategia-v1",
+        "ticker": ticker,
+        "moneda": moneda,
+        "activos": ["^GSPC", "^IXIC"],
+        "eleccion": {
+            "horizonte": "1m",
+            "umbral": -0.13 if ticker == "^GSPC" else -0.135,
+            "puntaje_validacion": 0.459,
+            "sharpe_validacion": 0.459,
+        },
+        "metricas": {"validacion": validacion, "test": test},
+        "curvas": {
+            "validacion": _curva("2004-12-31", "2022-08-31", {"2009-01", "2009-02", "2009-03"}),
+            "test": _curva("2022-11-30", "2025-10-31", set()),
+        },
+        "rejilla_validacion": [
+            {"horizonte": h, "umbral": u, "sharpe": s, "operaciones": o, "puntaje": s}
+            for h in ("1m", "3m")
+            for u, s, o in ((-0.15, 0.40, 1), (-0.13, 0.46, 3), (-0.10, 0.36, 7), (-0.05, 0.16, 29))
+        ],
+        "supuestos": {"senal": "Invertido en el índice si P10 > umbral.", "costo": "0.1 %."},
+        "conclusion": "Conclusión de prueba: en test empata con comprar y mantener.",
+        "nota_adr008": "Nota ADR-008 de prueba.",
+        "aviso": AVISO,
+    }
+
+
 class APIFalsa:
     """Imita las rutas de la API; registra las llamadas recibidas."""
 
@@ -422,6 +510,10 @@ class APIFalsa:
         self.cuerpos_simulacion: list[dict[str, Any]] = []
         # True = API anterior: sin acciones ni secciones nuevas en /modelo/metricas.
         self.api_vieja = False
+        # Parámetros de cada GET /estrategia/backtest; código HTTP a simular (None = 200).
+        self.params_estrategia: list[dict[str, Any]] = []
+        self.codigo_estrategia: int | None = None
+        self.estrategia_disponible: bool | None = True
 
     def __call__(self, metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
         """Respuesta según método y ruta."""
@@ -433,6 +525,7 @@ class APIFalsa:
                 "modelo_cargado": True,
                 "version_modelo": "v2",
                 "bd_conectada": True,
+                "estrategia_disponible": self.estrategia_disponible,
             }
         if ruta == "/instrumentos":
             if self.api_vieja:
@@ -485,6 +578,14 @@ class APIFalsa:
             if sim_id not in self.simulaciones:
                 raise api.ErrorAPI(f"No existe la simulación {sim_id}.", 404)
             return self.simulaciones[sim_id]
+        if ruta == "/estrategia/backtest":
+            params = dict(kwargs.get("params") or {})
+            self.params_estrategia.append(params)
+            if self.codigo_estrategia == 503:
+                raise api.ErrorAPI("El backtest aún no se ha generado.", 503)
+            if self.codigo_estrategia == 422 or params.get("moneda") not in ("MXN", "USD"):
+                raise api.ErrorAPI("Ticker fuera del backtest.", 422)
+            return backtest(params.get("ticker") or "^GSPC", params["moneda"])
         if ruta == "/explicacion":
             return {
                 "texto": "Si inviertes $10,000 USD… Herramienta educativa.",

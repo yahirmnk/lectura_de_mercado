@@ -45,8 +45,8 @@ rama: mejoras
 - [x] Predicciones fuera de muestra de P10 (walk-forward expansivo, reentrenamiento cada 12 meses, 0 violaciones de look-ahead) → [[EXP-008-estrategia-v1]]
 - [x] Estrategia mensual: elegidos por validación 1m y P10 > −13 % (^GSPC)
 - [x] Comparar contra comprar y mantener y contra 100 % CETES: rendimiento anualizado, volatilidad, Sharpe, caída máxima y número de operaciones, con costo de 0.1 % por operación. Test: **empata** con comprar y mantener (+17.6 % anual en MXN); CETES +10.8 %
-- [ ] Página "Estrategia" en Streamlit con curva de capital y tabla de métricas
-- [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit
+- [x] `GET /estrategia/backtest` (moneda MXN/USD, ticker) y página "Estrategia" (en "Para el jurado"): curva de capital con meses en CETES, tabla con ▲▼, rejilla de validación y lectura honesta generada desde los números
+- [x] pytest (285) y ruff en verde, EXP-008, CRISP-DM, bitácora y commit
 
 ## Cierre
 - [ ] Resumen final con las métricas de cada mejora y lo pendiente

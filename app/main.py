@@ -39,6 +39,9 @@ navegacion = st.navigation(
             ),
         ],
         "Para el jurado": [
+            st.Page(
+                PAGINAS / "6_Estrategia.py", title="Estrategia", icon="🛡️", url_path="estrategia"
+            ),
             st.Page(PAGINAS / "5_Modelo.py", title="Modelo", icon="🧪", url_path="modelo"),
         ],
     }
@@ -60,7 +63,17 @@ with st.sidebar:
             if salud.get("bd_conectada")
             else insignia("▼ BD sin conexión", "aviso")
         )
-        st.markdown(f"{insignia('▲ API en línea', 'sube')} {modelo} {bd}", unsafe_allow_html=True)
+        estrategia = ""
+        if salud.get("estrategia_disponible") is not None:
+            estrategia = (
+                insignia("▲ Backtest listo", "sube")
+                if salud.get("estrategia_disponible")
+                else insignia("▼ Backtest no disponible", "aviso")
+            )
+        st.markdown(
+            f"{insignia('▲ API en línea', 'sube')} {modelo} {bd} {estrategia}",
+            unsafe_allow_html=True,
+        )
     st.caption(AVISO_LEGAL)
 
 aviso_fijo()

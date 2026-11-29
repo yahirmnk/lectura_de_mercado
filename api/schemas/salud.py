@@ -17,6 +17,7 @@ class SaludOut(BaseModel):
                     "bd_conectada": True,
                     "horizontes_disponibles": ["largo_12m"],
                     "acciones_disponibles": True,
+                    "estrategia_disponible": True,
                 }
             ]
         }
@@ -37,4 +38,8 @@ class SaludOut(BaseModel):
         False,
         description="True si se cargaron los modelos de acciones individuales (MSFT, NVDA, "
         "WALMEX.MX; solo horizonte largo_12m).",
+    )
+    estrategia_disponible: bool = Field(
+        False,
+        description="True si se cargó el backtest de la estrategia (GET /estrategia/backtest).",
     )

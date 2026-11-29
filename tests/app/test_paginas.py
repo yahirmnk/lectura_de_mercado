@@ -17,6 +17,7 @@ PAGINAS = [
     "pages/3_Comparador.py",
     "pages/4_Asistente_IA.py",
     "pages/5_Modelo.py",
+    "pages/6_Estrategia.py",
 ]
 
 
