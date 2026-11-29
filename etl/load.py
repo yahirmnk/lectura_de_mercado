@@ -35,8 +35,13 @@ def load_parquet(df: pd.DataFrame | pd.Series, ruta: Path) -> Path:
     return ruta
 
 
-def load_to_s3(directorio: Path, prefijo: str, settings: Settings) -> list[str]:
-    """Sube los .parquet/.csv de `directorio` a `s3://<bucket>/<prefijo>/...`.
+def load_to_s3(
+    directorio: Path,
+    prefijo: str,
+    settings: Settings,
+    extensiones: tuple[str, ...] = (".parquet", ".csv"),
+) -> list[str]:
+    """Sube los archivos de `directorio` con esas `extensiones` a `s3://<bucket>/<prefijo>/...`.
 
     No hace nada (ni importa boto3) si `settings.s3_upload_enabled` es False.
     Devuelve la lista de claves subidas.
@@ -52,7 +57,7 @@ def load_to_s3(directorio: Path, prefijo: str, settings: Settings) -> list[str]:
     cliente = boto3.client("s3", region_name=settings.aws_region)
     claves: list[str] = []
     for archivo in sorted(directorio.rglob("*")):
-        if archivo.is_file() and archivo.suffix in {".parquet", ".csv"}:
+        if archivo.is_file() and archivo.suffix in extensiones:
             clave = f"{prefijo.rstrip('/')}/{archivo.relative_to(directorio).as_posix()}"
             cliente.upload_file(str(archivo), settings.s3_bucket, clave)
             claves.append(clave)

@@ -15,13 +15,13 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 - [x] Limpieza + variables + carga a `raw/` y `processed/` (local; S3 desactivado)
 
 ## Domingo 29 nov · Modelo
-- [ ] Baseline (cuantiles históricos)
-- [ ] LightGBM cuantílico P10/P50/P90 con walk-forward
-- [ ] Optuna
-- [ ] Métricas: RMSE, R², pinball, cobertura
-- [ ] K-Means de instrumentos (Codo, Silueta, Davies-Bouldin)
-- [ ] Monte Carlo para el monto y plazo del usuario
-- [ ] Modelos `.joblib` en `s3://.../models/`
+- [x] Baseline (cuantiles históricos)
+- [x] LightGBM cuantílico P10/P50/P90 con walk-forward
+- [x] Optuna
+- [x] Métricas: RMSE, R², pinball, cobertura
+- [x] K-Means de instrumentos (Codo, Silueta, Davies-Bouldin)
+- [x] Monte Carlo para el monto y plazo del usuario
+- [ ] Modelos `.joblib` en `s3://.../models/` (local en `models/v1/` ✔; falta S3)
 
 ## Lunes 30 nov · API e interfaz
 - [ ] Modelos SQLAlchemy + migración Alembic

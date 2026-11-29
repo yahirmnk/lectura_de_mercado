@@ -59,6 +59,54 @@ class Settings(BaseSettings):
     outlier_mad_k: float = 5.0  # umbral en desviaciones MAD
     target_horizons: list[int] = [21, 63, 126, 252]
 
+    # --- ML: modelo supervisado (LightGBM cuantílico) ---
+    models_dir: str = "models"
+    model_version: str = "v1"
+    ml_target: str = "target_ret_12m"  # log-rendimiento futuro a 12 meses
+    ml_horizon_days: int = 252
+    ml_quantiles: list[float] = [0.1, 0.5, 0.9]
+    # Solo los índices entran al entrenamiento; los ETFs usan las variables de su índice.
+    ml_train_tickers: list[str] = ["^GSPC", "^IXIC"]
+    ml_etf_index_map: dict[str, str] = {"SPY": "^GSPC", "VOO": "^GSPC", "QQQ": "^IXIC"}
+    # Niveles no estacionarios que identifican la época más que el régimen (fuga espuria).
+    ml_excluded_features: list[str] = ["close", "inpc", "tipo_cambio_fix"]
+    # Conjuntos candidatos: columnas que se quitan ADEMÁS de `ml_excluded_features`.
+    # A: todas (historia 2008+ por tasa_objetivo). B: sin tasa objetivo (~1992+).
+    # C: B sin niveles de tasas (con tendencia secular en la muestra); conserva diferenciales.
+    ml_featuresets: dict[str, list[str]] = {
+        "A": [],
+        "B": ["tasa_objetivo", "spread_cetes_objetivo"],
+        "C": ["tasa_objetivo", "spread_cetes_objetivo", "cetes28", "fed_funds", "us10y"],
+    }
+    ml_index_indicator: bool = True  # agrega `indice_ixic` (0 = ^GSPC, 1 = ^IXIC)
+    ml_test_years: float = 3.0  # últimos años de fechas con target disponible
+    ml_purge_days: int = 252  # hueco entre fin del train e inicio del test
+    ml_cv_splits: int = 5
+    ml_cv_gap: int = 252  # hueco entre train y validación en cada fold (en fechas)
+    ml_cv_test_size: int = 504  # fechas por ventana de validación (igual para A y B)
+    ml_n_trials: int = 30  # trials de Optuna por cuantil
+    ml_seed: int = 42
+    ml_n_jobs: int = 4
+    ml_shap_sample: int = 5000
+    # Baseline: cuantiles históricos expansivos (None) o móviles de N días.
+    ml_baseline_window: int | None = None
+    ml_baseline_min_obs: int = 252
+
+    # --- ML: K-Means de perfiles de riesgo ---
+    kmeans_k_range: list[int] = [2, 3, 4, 5, 6]
+    kmeans_k: int | None = None  # None = elección automática (silueta + DB + codo)
+    kmeans_start_year: int = 2000
+    kmeans_window_days: int = 756  # ventana móvil de 3 años por instrumento
+    kmeans_step_days: int = 21  # avance mensual de la ventana
+    cetes_instrument: str = "CETES28"
+
+    # --- Monte Carlo ---
+    mc_n_sims: int = 10000
+    mc_seed: int = 42
+    mc_n_paths_plot: int = 50  # trayectorias de muestra para graficar
+    # Distribución de los años 2 en adelante: "baseline" (incondicional) o "modelo".
+    mc_following_years: str = "baseline"
+
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-5-5"
 
