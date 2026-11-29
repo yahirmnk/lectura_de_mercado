@@ -172,3 +172,22 @@ def test_explicacion_404_y_422(client: TestClient) -> None:
     assert client.post("/explicacion", json={"simulacion_id": str(uuid.uuid4())}).status_code == 404
     assert client.post("/explicacion", json={}).status_code == 422
     assert client.post("/explicacion", json={"resultado": {"monto": 1}}).status_code == 422
+
+
+def test_plantilla_horizonte_corto_en_meses() -> None:
+    resultado = {
+        "instrumento": "SPY",
+        "monto": 10000,
+        "plazo_anios": 0.25,
+        "horizonte": "corto_3m",
+        "plazo_meses": 3,
+        "p10": 9400.0,
+        "p50": 10150.0,
+        "p90": 10800.0,
+        "prob_perdida": 0.4,
+        "rendimiento_anualizado_p50": 0.06,
+    }
+    texto = servicio.explicacion_plantilla(resultado, Settings(_env_file=None))
+    assert "durante 3 meses" in texto and "0.25" not in texto
+    datos = servicio.datos_para_llm(resultado, Settings(_env_file=None))
+    assert datos["horizonte"] == "corto_3m" and datos["plazo_meses"] == 3

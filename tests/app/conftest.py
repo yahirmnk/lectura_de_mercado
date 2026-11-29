@@ -74,6 +74,59 @@ INSTRUMENTOS = [
     },
 ]
 
+NOTA_SESGO_API = (
+    "Acción individual: esta empresa se eligió sabiendo que hoy es exitosa (sesgo de "
+    "supervivencia de prueba)."
+)
+
+
+def _accion(
+    clave: str, nombre: str, moneda: str, perfil: str, rend: float, vol: float
+) -> dict[str, Any]:
+    """Instrumento falso de tipo acción con los campos nuevos de /instrumentos."""
+    return {
+        "clave": clave,
+        "nombre": nombre,
+        "tipo": "accion",
+        "moneda": moneda,
+        "indice_referencia": None,
+        "perfil_riesgo": perfil,
+        "pct_ventanas_agresivo": 0.6 if perfil == "agresivo" else 0.01,
+        "rendimiento_anual": rend,
+        "volatilidad_anual": vol,
+        "drawdown_maximo": -0.4,
+        "sharpe": 0.5,
+        "n_ventanas": 287,
+        "activo": True,
+        "disponible": True,
+        "horizontes": ["largo_12m"],
+        "nota_sesgo": NOTA_SESGO_API,
+    }
+
+
+ACCIONES = [
+    _accion(
+        "MSFT",
+        "Acción individual · software (EE. UU.)",
+        "USD",
+        "moderado-conservador",
+        0.149,
+        0.276,
+    ),
+    _accion(
+        "NVDA", "Acción individual · semiconductores (EE. UU.)", "USD", "agresivo", 0.381, 0.524
+    ),
+    _accion(
+        "WALMEX.MX",
+        "Acción individual · autoservicio (México)",
+        "MXN",
+        "moderado-conservador",
+        0.12,
+        0.25,
+    ),
+]
+MONEDA_ACCION = {a["clave"]: a["moneda"] for a in ACCIONES}
+
 METRICAS_MODELO = {
     "n": 100,
     "rmse_log": 0.135,
@@ -149,6 +202,103 @@ def metricas() -> dict[str, Any]:
             {"variable": "us10y", "mean_abs_shap": 0.0072, "proporcion": 0.19},
         ],
     }
+
+
+def _m(pinball: float, cobertura: float = 0.8) -> dict[str, float]:
+    """Métricas falsas mínimas para las acciones."""
+    return {
+        "pinball_media": pinball,
+        "rmse_log": 0.2,
+        "r2_log": -0.1,
+        "cobertura_p10_p90": cobertura,
+    }
+
+
+def metricas_nuevas() -> dict[str, Any]:
+    """/modelo/metricas con las secciones `acciones` y `kmeans_acciones` (API nueva)."""
+    m = metricas()
+    m["acciones"] = {
+        "version": "acciones-v1",
+        "alternativa_elegida": {"MSFT": "modelo", "NVDA": "baseline", "WALMEX.MX": "modelo"},
+        "metricas_validacion": {
+            "MSFT": {
+                "baseline": _m(0.0519),
+                "modelo": _m(0.0477),
+                "referencia_indices": _m(0.0538),
+            },
+            "NVDA": {"baseline": _m(0.1374), "modelo": _m(0.1543), "referencia_indices": _m(0.179)},
+            "WALMEX.MX": {
+                "baseline": _m(0.0417),
+                "modelo": _m(0.0409),
+                "referencia_indices": _m(0.0371),
+            },
+        },
+        "metricas_test": {
+            "MSFT": {"alternativa_elegida": "modelo", "baseline": _m(0.0527), "modelo": _m(0.0494)},
+            "NVDA": {"alternativa_elegida": "baseline", "baseline": _m(0.1299, 0.691)},
+            "WALMEX.MX": {
+                "alternativa_elegida": "modelo",
+                "baseline": _m(0.0542, 0.611),
+                "modelo": _m(0.0627),
+            },
+        },
+        "periodo_test": {"inicio": "2022-11-25", "fin": "2025-11-25"},
+        "notas": ["Nota de acciones de prueba."],
+    }
+    m["kmeans_acciones"] = {
+        "version": "acciones-v1-prod",
+        "k": 3,
+        "k_optimo_metricas": 6,
+        "advertencia": "Advertencia K-Means de prueba: k = 3 fijado; el óptimo era k = 6.",
+        "metricas_por_k": [
+            {"k": k, "inercia": 6000 / k, "silueta": 0.45, "davies_bouldin": 0.7}
+            for k in range(2, 7)
+        ],
+        "perfiles": [
+            {
+                "instrumento": "NVDA",
+                "perfil": "agresivo",
+                "rendimiento_anual": 0.381,
+                "volatilidad_anual": 0.524,
+                "sharpe": 0.74,
+                "prop_moderado-conservador": 0.08,
+                "prop_moderado": 0.10,
+                "prop_moderado-agresivo": 0.18,
+                "prop_agresivo": 0.40,
+                "prop_muy agresivo": 0.24,
+            },
+            {
+                "instrumento": "SPY",
+                "perfil": "moderado-conservador",
+                "rendimiento_anual": 0.094,
+                "volatilidad_anual": 0.183,
+                "sharpe": 0.24,
+                "prop_conservador": 0.05,
+                "prop_moderado-conservador": 0.65,
+                "prop_moderado": 0.30,
+            },
+        ],
+    }
+    g = {"pinball_media": 0.0108, "cobertura_p10_p90": 0.746, "rmse_log": 0.044, "r2_log": -0.01}
+    m["corto"] = {
+        "version_evaluada": "corto-v1",
+        "version_produccion": "corto-v1-prod",
+        "horizontes": {
+            "1m": {
+                "dias": 21,
+                "conjunto_elegido": "TI",
+                "validacion": {"modelo": {"global": g}, "baseline": {"global": g}},
+                "test": {
+                    "modelo": {"global": g},
+                    "baseline": {"global": {**g, "pinball_media": 0.0110}},
+                },
+                "conclusion": "Conclusión corto de prueba.",
+            }
+        },
+        "nota_mediana": "Nota de mediana de prueba.",
+        "nota_produccion": "Nota de producción corto.",
+    }
+    return m
 
 
 def mercado() -> dict[str, Any]:
@@ -232,12 +382,158 @@ def simulacion(monto: float, plazo: float, instrumento: str) -> dict[str, Any]:
     }
 
 
+def simulacion_accion(monto: float, plazo: float, instrumento: str) -> dict[str, Any]:
+    """Simulación falsa de una acción (campos nuevos: tipo, moneda, nota_sesgo, alternativa)."""
+    sim = simulacion(monto, plazo, instrumento)
+    sim.update(
+        indice=None,
+        tipo="accion",
+        moneda=MONEDA_ACCION[instrumento],
+        nota_sesgo=NOTA_SESGO_API,
+        alternativa_anio1="baseline" if instrumento == "NVDA" else "modelo",
+        version_modelo="acciones-v1-prod",
+    )
+    return sim
+
+
+MESES_HORIZONTE = {"corto_3m": 3, "corto_1m": 1}
+
+
+def simulacion_corta(monto: float, instrumento: str, horizonte: str) -> dict[str, Any]:
+    """Simulación falsa de corto plazo: `t` en años con 4 puntos por mes."""
+    meses = MESES_HORIZONTE[horizonte]
+    n = 4 * meses
+    t = [meses / 12 * k / n for k in range(n + 1)]
+    base = simulacion(monto, 1, instrumento)
+    es_cetes = instrumento == "CETES28"
+    f10, f50, f90 = (1.005, 1.005, 1.005) if es_cetes else (0.94, 1.01, 1.07)
+    p10 = [monto * f10 ** (x * 12 / meses) for x in t]
+    p50 = [monto * f50 ** (x * 12 / meses) for x in t]
+    p90 = [monto * f90 ** (x * 12 / meses) for x in t]
+    base.update(
+        horizonte=horizonte,
+        plazo_meses=meses,
+        plazo_anios=meses / 12,
+        p10=p10[-1],
+        p50=p50[-1],
+        p90=p90[-1],
+        media=p50[-1],
+        prob_perdida=0.0 if es_cetes else 0.42,
+        rendimiento_total={
+            k: v[-1] / monto - 1 for k, v in (("p10", p10), ("p50", p50), ("p90", p90))
+        },
+        trayectorias={"t": t, "p10": p10, "p50": p50, "p90": p90, "media": p50, "muestras": []},
+        version_modelo="corto-v1",
+    )
+    if not es_cetes:
+        base["cuantiles_horizonte_simple"] = {"q10": -0.06, "q50": 0.01, "q90": 0.07}
+        base["cuantiles_base_simple"] = {"q10": -0.05, "q50": 0.01, "q90": 0.06}
+    return base
+
+
+def _serie(
+    rend: float, vol: float, sharpe: float | None, caida: float, ops: int, inv: float, acum: float
+) -> dict[str, Any]:
+    """Métricas falsas de una serie del backtest."""
+    return {
+        "n_meses": 212,
+        "rendimiento_anualizado": rend,
+        "volatilidad_anualizada": vol,
+        "sharpe": sharpe,
+        "caida_maxima": caida,
+        "operaciones": ops,
+        "operaciones_por_anio": ops / 17.7,
+        "pct_meses_invertido": inv,
+        "rendimiento_acumulado": acum,
+    }
+
+
+def _curva(inicio: str, fin: str, fuera: set[str]) -> list[dict[str, Any]]:
+    """Curva base 100 mensual; la estrategia pasa a CETES en los meses de `fuera` (AAAA-MM)."""
+    import pandas as pd
+
+    puntos: list[dict[str, Any]] = []
+    e = b = c = 100.0
+    for i, f in enumerate(pd.date_range(inicio, fin, freq="ME")):
+        if i:
+            b *= 1.008
+            c *= 1.005
+            e *= 1.005 if f.strftime("%Y-%m") in fuera else 1.008
+        puntos.append(
+            {
+                "fecha": f.strftime("%Y-%m-%d"),
+                "estrategia": e,
+                "comprar_mantener": b,
+                "cetes": c,
+                "invertido": None if i == 0 else f.strftime("%Y-%m") not in fuera,
+            }
+        )
+    return puntos
+
+
+def backtest(ticker: str = "^GSPC", moneda: str = "MXN") -> dict[str, Any]:
+    """Respuesta falsa de GET /estrategia/backtest con la forma de EXP-008."""
+    ajuste = 0.0 if moneda == "MXN" else -0.035
+    validacion = {
+        "inicio": "2004-12-31",
+        "fin": "2022-08-31",
+        "n_meses": 212,
+        "estrategia": _serie(0.1128 + ajuste, 0.1246, 0.46, -0.285, 3, 0.986, 5.61),
+        "comprar_mantener": _serie(0.1054 + ajuste, 0.1268, 0.40, -0.336, 1, 1.0, 4.88),
+        "cetes": _serie(0.0589, 0.0056, None, 0.0, 0, 0.0, 1.75),
+    }
+    igual = _serie(0.1758 + ajuste, 0.1270, 0.53, -0.123, 1, 1.0, 0.61)
+    test = {
+        "inicio": "2022-11-25",
+        "fin": "2025-10-31",
+        "n_meses": 35,
+        "estrategia": dict(igual),
+        "comprar_mantener": dict(igual),
+        "cetes": _serie(0.1082, 0.0040, None, 0.0, 0, 0.0, 0.35),
+    }
+    return {
+        "version": "estrategia-v1",
+        "ticker": ticker,
+        "moneda": moneda,
+        "activos": ["^GSPC", "^IXIC"],
+        "eleccion": {
+            "horizonte": "1m",
+            "umbral": -0.13 if ticker == "^GSPC" else -0.135,
+            "puntaje_validacion": 0.459,
+            "sharpe_validacion": 0.459,
+        },
+        "metricas": {"validacion": validacion, "test": test},
+        "curvas": {
+            "validacion": _curva("2004-12-31", "2022-08-31", {"2009-01", "2009-02", "2009-03"}),
+            "test": _curva("2022-11-30", "2025-10-31", set()),
+        },
+        "rejilla_validacion": [
+            {"horizonte": h, "umbral": u, "sharpe": s, "operaciones": o, "puntaje": s}
+            for h in ("1m", "3m")
+            for u, s, o in ((-0.15, 0.40, 1), (-0.13, 0.46, 3), (-0.10, 0.36, 7), (-0.05, 0.16, 29))
+        ],
+        "supuestos": {"senal": "Invertido en el índice si P10 > umbral.", "costo": "0.1 %."},
+        "conclusion": "Conclusión de prueba: en test empata con comprar y mantener.",
+        "nota_adr008": "Nota ADR-008 de prueba.",
+        "aviso": AVISO,
+    }
+
+
 class APIFalsa:
     """Imita las rutas de la API; registra las llamadas recibidas."""
 
     def __init__(self) -> None:
         self.llamadas: list[tuple[str, str]] = []
         self.simulaciones: dict[str, dict[str, Any]] = {}
+        # None = la ruta /simulaciones/horizontes no existe (404), como en la API anterior.
+        self.horizontes_disponibles: set[str] | None = None
+        self.cuerpos_simulacion: list[dict[str, Any]] = []
+        # True = API anterior: sin acciones ni secciones nuevas en /modelo/metricas.
+        self.api_vieja = False
+        # Parámetros de cada GET /estrategia/backtest; código HTTP a simular (None = 200).
+        self.params_estrategia: list[dict[str, Any]] = []
+        self.codigo_estrategia: int | None = None
+        self.estrategia_disponible: bool | None = True
 
     def __call__(self, metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
         """Respuesta según método y ruta."""
@@ -249,16 +545,52 @@ class APIFalsa:
                 "modelo_cargado": True,
                 "version_modelo": "v2",
                 "bd_conectada": True,
+                "estrategia_disponible": self.estrategia_disponible,
             }
         if ruta == "/instrumentos":
-            return {"fuente": "bd", "instrumentos": INSTRUMENTOS}
+            if self.api_vieja:
+                return {"fuente": "bd", "instrumentos": INSTRUMENTOS}
+            return {
+                "fuente": "bd",
+                "instrumentos": INSTRUMENTOS + ACCIONES,
+                "version_kmeans": "acciones-v1-prod",
+                "k": 6,
+            }
         if ruta == "/mercado/resumen":
             return mercado()
         if ruta == "/modelo/metricas":
-            return metricas()
+            return metricas() if self.api_vieja else metricas_nuevas()
+        if ruta == "/simulaciones/horizontes":
+            if self.horizontes_disponibles is None:
+                raise api.ErrorAPI("Not Found", 404)
+            return {
+                "horizontes": [
+                    {
+                        "clave": clave,
+                        "etiqueta": clave,
+                        "meses": meses,
+                        "disponible": clave in self.horizontes_disponibles,
+                        "motivo": None
+                        if clave in self.horizontes_disponibles
+                        else "No se cargaron los modelos de corto plazo.",
+                    }
+                    for clave, meses in (("largo_12m", 12), ("corto_3m", 3), ("corto_1m", 1))
+                ]
+            }
         if ruta == "/simulaciones" and metodo == "POST":
             c = kwargs["json"]
-            sim = simulacion(c["monto"], c["plazo_anios"], c["instrumento"])
+            self.cuerpos_simulacion.append(dict(c))
+            horizonte = c.get("horizonte", "largo_12m")
+            if c["instrumento"] in MONEDA_ACCION:
+                if horizonte != "largo_12m":
+                    raise api.ErrorAPI("Para acciones solo está disponible el largo plazo.", 503)
+                sim = simulacion_accion(c["monto"], c["plazo_anios"], c["instrumento"])
+            elif horizonte == "largo_12m":
+                sim = simulacion(c["monto"], c["plazo_anios"], c["instrumento"])
+            elif horizonte in (self.horizontes_disponibles or set()):
+                sim = simulacion_corta(c["monto"], c["instrumento"], horizonte)
+            else:
+                raise api.ErrorAPI(f"El horizonte {horizonte} no está disponible.", 503)
             self.simulaciones[sim["id"]] = sim
             return sim
         if ruta.startswith("/simulaciones/"):
@@ -266,6 +598,14 @@ class APIFalsa:
             if sim_id not in self.simulaciones:
                 raise api.ErrorAPI(f"No existe la simulación {sim_id}.", 404)
             return self.simulaciones[sim_id]
+        if ruta == "/estrategia/backtest":
+            params = dict(kwargs.get("params") or {})
+            self.params_estrategia.append(params)
+            if self.codigo_estrategia == 503:
+                raise api.ErrorAPI("El backtest aún no se ha generado.", 503)
+            if self.codigo_estrategia == 422 or params.get("moneda") not in ("MXN", "USD"):
+                raise api.ErrorAPI("Ticker fuera del backtest.", 422)
+            return backtest(params.get("ticker") or "^GSPC", params["moneda"])
         if ruta == "/explicacion":
             return {
                 "texto": "Si inviertes $10,000 USD… Herramienta educativa.",

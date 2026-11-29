@@ -40,7 +40,7 @@ core/     configuración (.env), clientes S3 y BD compartidos
 etl/      extracción, limpieza, ingeniería de variables, carga a S3
 ml/       entrenamiento, evaluación, serialización (.joblib)
 api/      FastAPI: routers, schemas Pydantic, modelos SQLAlchemy
-app/      Streamlit: main.py, pages/, components/, styles/theme.css
+app/      Streamlit: main.py, paginas/, components/, styles/theme.css
 tests/    pytest
 vault/    bóveda Obsidian (memoria)
 ```

@@ -34,16 +34,23 @@ with st.sidebar:
     monto_ahorro = st.number_input(
         "Ahorro inicial (MXN)", min_value=1_000, max_value=10_000_000, value=10_000, step=1_000
     )
-    indices_ticker = st.multiselect(
-        "Índices en el ticker",
-        ["^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "^VIX"],
-        default=["^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "^VIX"],
-        format_func=simbolo_ticker,
-    )
 
 mercado = cargar(api.mercado, desde)
 ind = mercado.get("indicadores") or {}
 cotizaciones = mercado.get("cotizaciones") or []
+
+with st.sidebar:
+    # Índices y ETFs fijos; las acciones (MSFT, NVDA, WALMEX.MX) solo si la API las cotiza.
+    claves_ticker = ["^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "^VIX"]
+    claves_ticker += [
+        c["clave"] for c in cotizaciones if c.get("clave") and c["clave"] not in claves_ticker
+    ]
+    indices_ticker = st.multiselect(
+        "Instrumentos en el ticker",
+        claves_ticker,
+        default=claves_ticker,
+        format_func=simbolo_ticker,
+    )
 
 # --- Ticker ---
 items: list[tuple[str, float | str, float | None]] = []
@@ -171,7 +178,7 @@ with p1:
         "info",
         "1 · Simula",
     )
-    st.page_link("pages/2_Simulador.py", label="Ir al simulador →", icon="📈")
+    st.page_link("paginas/2_Simulador.py", label="Ir al simulador →", icon="📈")
 with p2:
     nota(
         "Pon varios instrumentos lado a lado y ubícalos en el mapa riesgo-rendimiento con "
@@ -179,7 +186,7 @@ with p2:
         "info",
         "2 · Compara",
     )
-    st.page_link("pages/3_Comparador.py", label="Ir al comparador →", icon="⚖️")
+    st.page_link("paginas/3_Comparador.py", label="Ir al comparador →", icon="⚖️")
 with p3:
     nota(
         "Recibe una explicación en lenguaje sencillo de tu resultado y consulta cómo se "
@@ -187,7 +194,7 @@ with p3:
         "info",
         "3 · Entiende",
     )
-    st.page_link("pages/4_Asistente_IA.py", label="Ir al asistente →", icon="💬")
+    st.page_link("paginas/4_Asistente_IA.py", label="Ir al asistente →", icon="💬")
 
 st.caption(f"Fuente: {mercado.get('fuente', '')}.")
 aviso()

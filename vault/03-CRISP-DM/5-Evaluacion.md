@@ -50,3 +50,25 @@ Detalle de cada corrida en [[Resumen]] (05-Experimentos).
 - Reentrenar con todos los datos para producción, conservando las métricas de test de `v1`.
 - Usar un P50 híbrido: el baseline como mediana y el modelo para las colas.
 - Agregar dividendos (índices *total return*) y el efecto del tipo de cambio MXN.
+
+## Acciones individuales (29 nov)
+- Test único ([[ADR-008 Regla de validacion tras usar el test]]):
+  - MSFT: el modelo supera a su baseline (pinball 0.0494 contra 0.0527).
+  - NVDA: se usa el baseline (pinball 0.1299).
+  - WALMEX.MX: el modelo elegido pierde contra el baseline (0.0627 contra 0.0542), aunque cubre mejor (80 % contra 61 %).
+- Para el jurado: el **sesgo de supervivencia** hace optimistas las proyecciones de las acciones, sobre todo NVDA. Ver [[Sesgo-de-supervivencia]].
+
+## Backtest de estrategia (29 nov)
+- En test, la estrategia **empata** con comprar y mantener: el P10 nunca bajó del umbral de −13 %. En validación ganó por un solo episodio (2008-2009). El P10 sirve como filtro de estrés extremo, no como señal de *market timing*. Ver [[EXP-008-estrategia-v1]].
+
+## Corto plazo 1 y 3 meses (29 nov, test único)
+- **1m:** el modelo gana al baseline (pinball 0.0108 vs 0.0110). **3m:** pierde por poco (0.0189 vs 0.0186).
+- **Cobertura P10-P90 baja en test:** 74.6 % (1m) y 70.7 % (3m) contra 80 % nominal (en validación, 78.8 % y 79.7 %). Los intervalos quedaron demasiado angostos en 2022-2025.
+- **Limitación:** la mediana (P50) es idéntica para ^IXIC y ^GSPC en las condiciones actuales (`p50_ixic_menos_gspc_log = 0`); el modelo de P50 está muy regularizado.
+- No se recalibró ni se ajustó nada con el test ([[ADR-008 Regla de validacion tras usar el test]]). Ver [[EXP-009-corto-v1]].
+
+## WALMEX.MX
+- Se mantiene la alternativa elegida en validación (modelo) aunque pierde en test; se reporta tal cual en la página Modelo.
+
+## K-Means con acciones
+- k = 3 por interpretabilidad (k = 6 óptimo por métricas). Ver [[ADR-009 K-Means con acciones k=3 por interpretabilidad]].

@@ -32,3 +32,6 @@ Thumbs.db
 
 # Archivos temporales para borrar
 _to_delete/
+
+# Logs locales (reanudación nocturna)
+logs/

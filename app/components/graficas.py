@@ -6,18 +6,78 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from app.components.formato import COBERTURA_NOMINAL, curva_inflacion, trayectorias_df
-from app.components.theme import COLORES, estilo_figura
+from app.components.formato import (
+    COBERTURA_NOMINAL,
+    ORDEN_PERFILES,
+    curva_inflacion,
+    eje_tiempo,
+    nombre_perfil,
+    perfiles_asignacion,
+    trayectorias_df,
+)
+from app.components.theme import COLORES, COLORES_PERFIL, PALETA_EXTRA, estilo_figura
 
-COLOR_PERFIL = {
-    "conservador": COLORES["acento"],
-    "moderado": COLORES["aviso"],
-    "agresivo": COLORES["baja"],
+COLOR_PERFIL = dict(COLORES_PERFIL)
+# Forma y patrón distintos por perfil: el color no es la única señal.
+SIMBOLO_PERFIL = {
+    "conservador": "circle",
+    "moderado-conservador": "square",
+    "moderado": "diamond",
+    "moderado-agresivo": "triangle-up",
+    "agresivo": "triangle-down",
+    "muy agresivo": "star",
 }
-# Forma distinta por perfil: el color no es la única señal.
-SIMBOLO_PERFIL = {"conservador": "circle", "moderado": "diamond", "agresivo": "triangle-up"}
+GLIFO_SIMBOLO = {
+    "circle": "●",
+    "square": "■",
+    "diamond": "◆",
+    "triangle-up": "▲",
+    "triangle-down": "▼",
+    "star": "★",
+    "cross": "✚",
+    "x": "✖",
+    "pentagon": "⬟",
+    "hexagon": "⬢",
+}
+SIMBOLOS_EXTRA = ("cross", "x", "pentagon", "hexagon")
+PATRON_PERFIL = {
+    "conservador": "",
+    "moderado-conservador": ".",
+    "moderado": "/",
+    "moderado-agresivo": "\\",
+    "agresivo": "x",
+    "muy agresivo": "+",
+}
+PATRONES_EXTRA = ("-", "|", "")
 COLOR_MODELO = COLORES["sube"]
 COLOR_BASELINE = COLORES["tenue"]
+
+
+def estilo_perfil(perfil: str) -> tuple[str, str, str]:
+    """(color, símbolo Plotly, patrón de barras) de un perfil; extensible a perfiles nuevos.
+
+    Los perfiles desconocidos reciben de forma estable colores y formas de reserva.
+    """
+    if perfil in COLOR_PERFIL:
+        return COLOR_PERFIL[perfil], SIMBOLO_PERFIL[perfil], PATRON_PERFIL[perfil]
+    if perfil == "sin perfil":
+        return COLORES["tenue"], "x", ""
+    i = sum(ord(c) for c in perfil)
+    return (
+        PALETA_EXTRA[i % len(PALETA_EXTRA)],
+        SIMBOLOS_EXTRA[i % len(SIMBOLOS_EXTRA)],
+        PATRONES_EXTRA[i % len(PATRONES_EXTRA)],
+    )
+
+
+def leyenda_perfiles(perfiles: list[str]) -> str:
+    """'● conservador, ■ moderado-conservador, …' para explicar las formas en texto."""
+    return ", ".join(f"{GLIFO_SIMBOLO.get(estilo_perfil(p)[1], '•')} {p}" for p in perfiles)
+
+
+def _orden_perfil(perfil: str) -> int:
+    """Posición del perfil de menor a mayor riesgo (desconocidos al final)."""
+    return ORDEN_PERFILES.index(perfil) if perfil in ORDEN_PERFILES else len(ORDEN_PERFILES)
 
 
 def _rgba(hex_color: str, alfa: float) -> str:
@@ -34,8 +94,15 @@ def abanico(
     mostrar_muestras: bool = False,
     moneda: str = "USD",
 ) -> go.Figure:
-    """Abanico P10–P90 en el tiempo con la mediana, el monto, la inflación y CETES."""
+    """Abanico P10–P90 en el tiempo con la mediana, el monto, la inflación y CETES.
+
+    El eje X va en años (largo plazo), meses (3 meses) o semanas (1 mes); `t` de la API
+    siempre viene en años.
+    """
     df = trayectorias_df(sim)
+    factor, titulo_x = eje_tiempo(sim)
+    anios = list(df["t"])  # la inflación se calcula en años
+    df["t"] = df["t"] * factor
     fig = go.Figure()
     if mostrar_muestras:
         for i, tray in enumerate((sim.get("trayectorias") or {}).get("muestras", [])[:30]):
@@ -91,7 +158,7 @@ def abanico(
             hovertemplate="%{y:$,.0f}",
         )
     )
-    curva = curva_inflacion(float(sim["monto"]), inflacion_anual, list(df["t"]))
+    curva = curva_inflacion(float(sim["monto"]), inflacion_anual, anios)
     if curva is not None:
         fig.add_trace(
             go.Scatter(
@@ -105,6 +172,7 @@ def abanico(
         )
     if comparacion is not None:
         dc = trayectorias_df(comparacion)
+        dc["t"] = dc["t"] * factor
         fig.add_trace(
             go.Scatter(
                 x=dc["t"],
@@ -122,7 +190,8 @@ def abanico(
         annotation_text="Monto inicial",
         annotation_font_color=COLORES["tenue"],
     )
-    fig.update_xaxes(title="Años", dtick=1 if len(df) <= 12 else None)
+    dtick = 1 if (factor != 1.0 or len(df) <= 12) else None
+    fig.update_xaxes(title=titulo_x, dtick=dtick)
     fig.update_yaxes(title=f"Valor ({moneda})", tickprefix="$", tickformat=",.0f")
     return estilo_figura(fig, 470)
 
@@ -171,7 +240,10 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
     if df.empty:
         return estilo_figura(fig, 440)
     df["perfil_riesgo"] = df["perfil_riesgo"].fillna("sin perfil")
-    for perfil, grupo in df.groupby("perfil_riesgo", sort=False):
+    orden = sorted(df["perfil_riesgo"].unique(), key=lambda p: (_orden_perfil(p), p))
+    for perfil in orden:
+        grupo = df[df["perfil_riesgo"] == perfil]
+        color, simbolo, _ = estilo_perfil(perfil)
         fig.add_trace(
             go.Scatter(
                 x=grupo["volatilidad_anual"] * 100,
@@ -179,10 +251,11 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
                 mode="markers+text",
                 text=grupo["clave"],
                 textposition="top center",
+                cliponaxis=False,  # que la etiqueta del punto más alto no se recorte
                 marker=dict(
                     size=16,
-                    color=COLOR_PERFIL.get(perfil, COLORES["tenue"]),
-                    symbol=SIMBOLO_PERFIL.get(perfil, "x"),
+                    color=color,
+                    symbol=simbolo,
                     line=dict(color=COLORES["fondo"], width=1.5),
                 ),
                 name=f"Perfil {perfil}",
@@ -197,8 +270,11 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
     x = df["volatilidad_anual"].dropna() * 100
     y = df["rendimiento_anual"].dropna() * 100
     if not x.empty and not y.empty:
-        fig.update_xaxes(range=[min(-2.0, x.min() - 2), x.max() + 3])
-        fig.update_yaxes(range=[y.min() - 1.5, y.max() + 1.5])
+        # Margen proporcional al rango: arriba deja lugar a la etiqueta del punto más alto
+        # (p. ej. NVDA, muy por encima del resto) y a la derecha al marcador más volátil.
+        alto, ancho = max(y.max() - y.min(), 1.0), max(x.max() - x.min(), 1.0)
+        fig.update_xaxes(range=[min(-2.0, x.min() - 2), x.max() + max(3.0, 0.08 * ancho)])
+        fig.update_yaxes(range=[y.min() - max(1.5, 0.06 * alto), y.max() + max(3.0, 0.14 * alto)])
     fig.update_xaxes(title="Riesgo: volatilidad anual (%)", ticksuffix="%")
     fig.update_yaxes(title="Rendimiento anual histórico (%)", ticksuffix="%")
     fig.update_layout(hovermode="closest")
@@ -212,18 +288,18 @@ def composicion_perfiles(asignacion: list[dict[str, Any]], claves: list[str]) ->
     if df.empty or "instrumento" not in df:
         return estilo_figura(fig, 300)
     df = df[df["instrumento"].isin(claves)]
-    patrones = {"conservador": "", "moderado": "/", "agresivo": "x"}
-    for perfil in ("conservador", "moderado", "agresivo"):
+    for perfil in perfiles_asignacion(asignacion):
         col = f"prop_{perfil}"
         if col not in df:
             continue
+        color, _, patron = estilo_perfil(perfil)
         fig.add_trace(
             go.Bar(
                 y=df["instrumento"],
-                x=df[col] * 100,
+                x=df[col].fillna(0) * 100,
                 orientation="h",
-                name=perfil.capitalize(),
-                marker=dict(color=COLOR_PERFIL[perfil], pattern_shape=patrones[perfil]),
+                name=nombre_perfil(perfil),
+                marker=dict(color=color, pattern_shape=patron),
                 hovertemplate="%{y}: %{x:.0f}% de las ventanas<extra>" + perfil + "</extra>",
             )
         )
@@ -383,8 +459,13 @@ def shap_barras(shap_top: list[dict[str, Any]], n: int) -> go.Figure:
     return estilo_figura(fig, max(300, 28 * len(df) + 100))
 
 
-def kmeans_metricas(df: pd.DataFrame, k_elegido: int | None) -> go.Figure:
-    """Codo (inercia), Silueta y Davies-Bouldin por k, con el k elegido marcado."""
+def kmeans_metricas(
+    df: pd.DataFrame, k_elegido: int | None, k_optimo: int | None = None
+) -> go.Figure:
+    """Codo (inercia), Silueta y Davies-Bouldin por k, con el k elegido (★) marcado.
+
+    Si `k_optimo` difiere del elegido (k fijado por interpretabilidad), se marca con ◇.
+    """
     fig = make_subplots(
         rows=1,
         cols=3,
@@ -428,6 +509,26 @@ def kmeans_metricas(df: pd.DataFrame, k_elegido: int | None) -> go.Figure:
                     mode="markers",
                     marker=dict(size=16, symbol="star", color=COLORES["texto"]),
                     name=f"k elegido = {k_elegido}",
+                    showlegend=False,
+                    hoverinfo="skip",
+                ),
+                row=1,
+                col=i,
+            )
+        if k_optimo is not None and k_optimo != k_elegido and k_optimo in set(df["k"]):
+            fila = df[df["k"] == k_optimo].iloc[0]
+            fig.add_trace(
+                go.Scatter(
+                    x=[k_optimo],
+                    y=[fila[col]],
+                    mode="markers",
+                    marker=dict(
+                        size=15,
+                        symbol="diamond-open",
+                        color=COLORES["aviso"],
+                        line=dict(width=2),
+                    ),
+                    name=f"óptimo por métricas = {k_optimo}",
                     showlegend=False,
                     hoverinfo="skip",
                 ),

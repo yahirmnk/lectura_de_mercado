@@ -6,6 +6,7 @@ from typing import Any
 
 from api.schemas.comun import AVISO
 from core.config import Settings
+from ml.montecarlo import NOTA_SESGO_ACCION, ticker_accion
 
 log = logging.getLogger(__name__)
 
@@ -18,7 +19,13 @@ SYSTEM_PROMPT = (
     "usando los montos concretos.\n"
     "2. La probabilidad de terminar con menos dinero del invertido y el rendimiento anual "
     "del escenario central.\n"
-    "3. La nota de moneda (en qué moneda está la proyección y qué no incluye).\n"
+    "3. La nota de moneda (en qué moneda está la proyección y qué no incluye). Usa "
+    "siempre la moneda del campo `moneda` (por ejemplo, MXN para una acción de la bolsa "
+    "mexicana).\n"
+    "4. Si `tipo` es `accion` (acción individual), menciona con claridad el sesgo de "
+    "supervivencia descrito en `nota_sesgo` (la empresa se eligió sabiendo que hoy es "
+    "exitosa) y que una sola empresa concentra el riesgo; sugiere compararla con un "
+    "índice o con CETES, sin recomendar comprarla ni venderla.\n"
     "Reglas: son escenarios, no promesas; no recomiendes comprar, vender ni mantener ningún "
     "instrumento; no inventes datos que no estén en la entrada; no uses tablas. Termina "
     f'siempre con el aviso literal: "{AVISO}"'
@@ -29,6 +36,8 @@ CAMPOS_PROMPT = (
     "indice",
     "monto",
     "plazo_anios",
+    "horizonte",
+    "plazo_meses",
     "p10",
     "p50",
     "p90",
@@ -40,13 +49,31 @@ CAMPOS_PROMPT = (
     "valor_real_final",
     "inflacion_anual_supuesta",
     "version_modelo",
+    "tipo",
+    "moneda",
+    "nota_sesgo",
 )
 
 
 def _moneda(resultado: dict[str, Any], settings: Settings) -> str:
-    """MXN para CETES, USD para el resto."""
-    es_cetes = str(resultado.get("instrumento", "")).upper() == settings.cetes_instrument.upper()
-    return "MXN" if es_cetes else "USD"
+    """Moneda del resultado; si falta: MXN para CETES y la del ticker en el resto."""
+    if resultado.get("moneda") in ("USD", "MXN"):
+        return str(resultado["moneda"])
+    instrumento = str(resultado.get("instrumento", ""))
+    if instrumento.upper() == settings.cetes_instrument.upper():
+        return "MXN"
+    accion = ticker_accion(instrumento, settings)
+    return settings.moneda_ticker(accion or instrumento)
+
+
+def _nota_sesgo(resultado: dict[str, Any], settings: Settings) -> str | None:
+    """Nota de sesgo de supervivencia (solo acciones; se completa si el resultado no la trae)."""
+    es_accion = resultado.get("tipo") == "accion" or (
+        ticker_accion(str(resultado.get("instrumento", "")), settings) is not None
+    )
+    if not es_accion:
+        return None
+    return str(resultado.get("nota_sesgo") or NOTA_SESGO_ACCION)
 
 
 def _dinero(x: float, moneda: str) -> str:
@@ -62,6 +89,9 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings) -> str:
     perdida = float(resultado["prob_perdida"])
     anual = resultado.get("rendimiento_anualizado_p50")
     plazo_txt = f"{plazo:g} año" + ("" if plazo == 1 else "s")
+    if str(resultado.get("horizonte", "largo_12m")).startswith("corto"):
+        meses = round(float(resultado.get("plazo_meses") or plazo * 12))
+        plazo_txt = f"{meses} mes" + ("" if meses == 1 else "es")
     partes = [
         f"Si inviertes {_dinero(monto, m)} en {resultado['instrumento']} durante {plazo_txt}, "
         "el simulador no da una cifra exacta sino un rango de escenarios posibles.",
@@ -82,6 +112,9 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings) -> str:
         )
     if resultado.get("nota_moneda"):
         partes.append(str(resultado["nota_moneda"]))
+    sesgo = _nota_sesgo(resultado, settings)
+    if sesgo:
+        partes.append(f"Sesgo de supervivencia. {sesgo}")
     partes.append(AVISO)
     return "\n\n".join(partes)
 
@@ -104,6 +137,10 @@ def datos_para_llm(resultado: dict[str, Any], settings: Settings) -> dict[str, A
     """Solo los números de la simulación (lista blanca): nunca ids, alias ni datos personales."""
     datos = {k: resultado[k] for k in CAMPOS_PROMPT if resultado.get(k) is not None}
     datos["moneda"] = _moneda(resultado, settings)
+    sesgo = _nota_sesgo(resultado, settings)
+    if sesgo:
+        datos["tipo"] = "accion"
+        datos["nota_sesgo"] = sesgo
     return datos
 
 

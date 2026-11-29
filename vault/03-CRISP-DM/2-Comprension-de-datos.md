@@ -46,3 +46,19 @@ En 2008 hay relativamente pocas marcas porque el umbral se adapta: la volatilida
 - Las colas son pesadas: la curtosis va de 6 a 19 y la asimetría suele ser negativa. Esto justifica proyectar **cuantiles** (P10/P50/P90) en vez de suponer normalidad ([[ADR-001 Proyeccion probabilistica con LightGBM cuantilico]]).
 - La historia común con todas las variables empieza el **2008-01-22**, porque la tasa objetivo de Banxico arranca en 2008. Sin `tasa_objetivo` ni `spread_cetes_objetivo` se tiene historia desde aproximadamente 1993 (el límite lo ponen el FIX y el VIX). Hay que decidirlo en [[4-Modelado]].
 - Las series macro tienen rezago de publicación: el INPC sale alrededor del día 10 del mes siguiente, FEDFUNDS se publica después del cierre de mes y DGS10 con un día hábil de rezago. Se tratan en [[3-Preparacion-de-datos]].
+
+## Acciones individuales (Mejora 2, 2026-11-29)
+| Acción | Moneda | Registros | Desde | Hasta | Nulos | Días sin operación descartados | Atípicos marcados |
+|---|---|---|---|---|---|---|---|
+| MSFT | USD | 10 257 | 1986-03-13 | 2026-11-27 | 0 | 0 | 61 |
+| NVDA | USD | 7 006 | 1999-01-22 | 2026-11-27 | 0 | 0 | 41 |
+| WALMEX.MX | MXN | 5 994 (6 043 crudos) | 2003-01-02 | 2026-11-27 | 0 | 49 | 12 |
+
+- **WALMEX.MX:**
+  - El proveedor rellena días festivos de la BMV con volumen 0 y el cierre repetido: 49 filas, sobre todo de 2003 a 2007. Se **descartan** porque meterían rendimientos de 0 % falsos.
+  - Los splits de 2006 y 2010 ya vienen ajustados.
+  - Hay 4 días con OHLC incoherente, que no afectan porque solo se usa `close`.
+  - Caídas reales marcadas, no borradas: 2012-04-23 (−12.9 %, escándalo de sobornos) y octubre de 2008.
+- **NVDA:** 2026-11-20 (−15.1 %) y 2026-11-23 (+27.4 %) quedaron marcados como atípicos. No se pudo confirmar el evento.
+- **Variables cruzadas:** las 3 acciones se calculan contra ^GSPC. El ETL no tiene un índice mexicano, así que WALMEX también usa ^GSPC, en moneda local y solo en fechas comunes. Beta y correlación desde 2015: MSFT 1.21 / 0.71, NVDA 1.89 / 0.61, WALMEX 0.28 / 0.17.
+- **Sesgo de supervivencia:** ver [[Sesgo-de-supervivencia]].

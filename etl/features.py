@@ -48,7 +48,96 @@ def build_market_features(
     f["dist_sma50"] = close / close.rolling(50).mean() - 1.0
     f["dist_sma200"] = close / close.rolling(200).mean() - 1.0
     f["momentum_12_1"] = log_close.shift(21) - log_close.shift(252)
+    f = pd.concat([f, build_technical_features(close)], axis=1)
     return f
+
+
+# ------------------------------------------------------------ técnicas (corto plazo)
+def rsi_wilder(close: pd.Series, periodo: int = 14) -> pd.Series:
+    """RSI de Wilder (0-100) con medias exponenciales de alfa = 1/periodo (solo pasado)."""
+    delta = close.astype("float64").diff()
+    sube = delta.clip(lower=0.0)
+    baja = (-delta).clip(lower=0.0)
+    media_sube = sube.ewm(alpha=1.0 / periodo, adjust=False, min_periods=periodo).mean()
+    media_baja = baja.ewm(alpha=1.0 / periodo, adjust=False, min_periods=periodo).mean()
+    rs = media_sube / media_baja
+    rsi = 100.0 - 100.0 / (1.0 + rs)
+    # Sin bajas en la ventana el RSI es 100 (rs = inf); sin movimiento, 50.
+    rsi = rsi.where(media_baja > 0, 100.0)
+    rsi = rsi.where((media_sube > 0) | (media_baja > 0), 50.0)
+    return rsi.where(media_sube.notna())
+
+
+def build_technical_features(close: pd.Series) -> pd.DataFrame:
+    """Variables técnicas propias del instrumento para horizontes de 1 y 3 meses.
+
+    Todas usan ventanas que terminan en t (rolling/ewm/shift positivo): sin look-ahead.
+    """
+    close = close.astype("float64")
+    log_close = np.log(close)
+    log_ret = log_close.diff()
+    ret_1m = log_close - log_close.shift(21)
+    vol_1m = log_ret.rolling(21).std() * np.sqrt(DIAS_ANIO)
+    vol_12m = log_ret.rolling(252).std() * np.sqrt(DIAS_ANIO)
+    f = pd.DataFrame(index=close.index)
+    f["ret_1w"] = log_close - log_close.shift(5)
+    f["ret_2w"] = log_close - log_close.shift(10)
+    f["rsi_14"] = rsi_wilder(close, 14)
+    f["dist_sma20"] = close / close.rolling(20).mean() - 1.0
+    f["vol_1w"] = log_ret.rolling(5).std() * np.sqrt(DIAS_ANIO)
+    f["ratio_vol_1m_12m"] = vol_1m / vol_12m
+    media, desv = ret_1m.rolling(252).mean(), ret_1m.rolling(252).std()
+    f["z_ret_1m"] = (ret_1m - media) / desv
+    return f
+
+
+def add_cross_index_features(
+    tablas: dict[str, pd.DataFrame], pares: dict[str, str], ventana: int = 63
+) -> dict[str, pd.DataFrame]:
+    """Variables relativas a otra serie: correlación y beta móviles y momentum relativo.
+
+    Entre índices el par es el otro índice (^GSPC <-> ^IXIC); para las acciones es su
+    referencia de mercado (`etl_referencia_acciones`, ^GSPC). Cada ticker se calcula de
+    forma independiente: agregar pares nuevos no cambia las columnas de los existentes.
+    Para cada `ticker -> par` se alinean los log-rendimientos diarios por fecha (solo
+    fechas comunes, sin rellenar) y se usan ventanas que terminan en t. Si falta el par,
+    las columnas quedan en NaN.
+    """
+    salida = {k: v.copy() for k, v in tablas.items()}
+    for ticker, par in pares.items():
+        if ticker not in tablas:
+            continue
+        propia = tablas[ticker]
+        cols = {"corr_63d", "beta_63d", "ret_rel_1m", "ret_rel_3m"}
+        if par not in tablas:
+            for c in cols:
+                salida[ticker][c] = np.nan
+            continue
+        otra = tablas[par]
+        comunes = propia.index.intersection(otra.index)
+        lp = np.log(propia.loc[comunes, "close"].astype("float64"))
+        lo = np.log(otra.loc[comunes, "close"].astype("float64"))
+        rp, ro = lp.diff(), lo.diff()
+        cov = rp.rolling(ventana).cov(ro)
+        var = ro.rolling(ventana).var()
+        nuevas = pd.DataFrame(index=comunes)
+        nuevas["corr_63d"] = rp.rolling(ventana).corr(ro)
+        nuevas["beta_63d"] = cov / var
+        nuevas["ret_rel_1m"] = (lp - lp.shift(21)) - (lo - lo.shift(21))
+        nuevas["ret_rel_3m"] = (lp - lp.shift(63)) - (lo - lo.shift(63))
+        nuevas = nuevas.reindex(propia.index)
+        destino = salida[ticker]
+        for c in nuevas.columns:
+            destino[c] = nuevas[c].to_numpy()
+        # Mantiene los targets al final de la tabla.
+        targets = [c for c in destino.columns if c.startswith(PREFIJO_TARGET)]
+        salida[ticker] = destino[[c for c in destino.columns if c not in targets] + targets]
+    return salida
+
+
+def pares_cruzados(settings: Settings) -> dict[str, str]:
+    """Pares para `add_cross_index_features`: índices entre sí y acciones contra referencia."""
+    return {**settings.etl_pares_cruzados, **settings.etl_referencia_acciones}
 
 
 def build_targets(close: pd.Series, horizontes: list[int]) -> pd.DataFrame:

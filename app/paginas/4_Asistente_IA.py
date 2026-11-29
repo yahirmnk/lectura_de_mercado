@@ -7,11 +7,16 @@ import streamlit as st
 from app.components import api
 from app.components.formato import (
     dinero,
+    es_accion,
+    es_corto,
     etiqueta_instrumento,
     etiqueta_simulacion,
     markdown_seguro,
+    moneda_simulacion,
     pct,
     pct_flecha,
+    plazo_simulacion,
+    texto_sesgo,
 )
 from app.components.pagina import cargar, iniciar
 from app.components.theme import aviso, insignia, kpi, nota, seccion
@@ -89,10 +94,21 @@ elegido = st.selectbox(
     format_func=lambda i: etiqueta_simulacion(por_id[i]),
 )
 sim = por_id[elegido]
-moneda = "MXN" if sim.get("tasa_anual_pct") is not None else "USD"
+moneda = moneda_simulacion(sim)
 rt = sim.get("rendimiento_total") or {}
 
 seccion("Resultado que se explica")
+st.markdown(
+    insignia(
+        f"Horizonte corto · {plazo_simulacion(sim)}"
+        if es_corto(sim)
+        else f"Horizonte largo · {plazo_simulacion(sim)}",
+        "aviso" if es_corto(sim) else "acento",
+    ),
+    unsafe_allow_html=True,
+)
+if es_accion(sim):
+    nota(texto_sesgo(sim), "aviso", "Acción individual · sesgo de supervivencia", destacada=True)
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     kpi(

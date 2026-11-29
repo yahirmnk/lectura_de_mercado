@@ -107,6 +107,9 @@ div[data-testid="stMetricValue"] { font-family: var(--pa-mono); }
 .pa-nota-aviso { border-left-color: var(--pa-warn); }
 .pa-nota-sube { border-left-color: var(--pa-up); }
 .pa-nota-baja { border-left-color: var(--pa-down); }
+.pa-nota-destacada { border-color: rgba(245,184,65,.45); border-left-width: 5px;
+  background: linear-gradient(90deg, rgba(245,184,65,.10), rgba(15,20,27,.88) 60%); }
+.pa-nota-destacada .pa-nota-titulo { color: var(--pa-warn); }
 .pa-nota-titulo { font-family: var(--pa-mono); font-size: .74rem; letter-spacing: .08em;
   text-transform: uppercase; color: var(--pa-muted); margin-bottom: .3rem; }
 

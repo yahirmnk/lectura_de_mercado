@@ -1,5 +1,10 @@
 """Seed idempotente: `instrumentos` desde perfiles_riesgo.csv y `modelos` desde metadata.json.
 
+Instrumentos: índices, ETFs, CETES28 y acciones (MSFT, NVDA, WALMEX.MX), con el perfil del
+K-Means con acciones si existe (ver `api.services.catalogo.version_kmeans`).
+Modelos: v1 (evaluado), v2 (producción), acciones-v1 (evaluado) y acciones-v1-prod
+(producción). Las dos de producción quedan `activo = True`.
+
 Uso manual:  uv run python -m api.services.seed
 También se ejecuta al arrancar la API si `api_seed_on_startup` es True.
 """
@@ -56,16 +61,25 @@ def _metricas_de(meta: dict[str, Any]) -> dict[str, Any] | None:
     return meta.get("metricas_reportadas")
 
 
+def versiones_a_registrar(settings: Settings) -> dict[str, bool]:
+    """Versión -> es de producción (índices y acciones; evaluadas primero)."""
+    return {
+        settings.model_version_base_produccion: False,
+        settings.model_version_produccion: True,
+        settings.model_version_acciones: False,
+        settings.model_version_acciones_produccion: True,
+    }
+
+
 def sembrar_modelos(db: Session, settings: Settings) -> list[str]:
-    """Registra la versión evaluada y la de producción (activa) si sus metadata existen."""
+    """Registra las versiones evaluadas y de producción (activas) cuyas metadata existen."""
     versiones = []
-    for version in (settings.model_version_base_produccion, settings.model_version_produccion):
+    for version, es_prod in versiones_a_registrar(settings).items():
         try:
             meta = cargar_metadata(directorio_version(settings, version))
         except FileNotFoundError:
             log.warning("Sin metadata para %s; no se registra.", version)
             continue
-        es_prod = version == settings.model_version_produccion
         datos = {
             "tipo": meta.get("tipo") or ("produccion" if es_prod else "evaluado"),
             "fecha_entrenamiento": _fecha(meta.get("fecha_entrenamiento")),

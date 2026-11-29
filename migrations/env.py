@@ -30,7 +30,12 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Aplica las migraciones conectándose con la URL de la configuración."""
-    connectable = create_engine(get_settings().database_url, poolclass=pool.NullPool)
+    settings = get_settings()
+    connectable = create_engine(
+        settings.database_url,
+        poolclass=pool.NullPool,
+        connect_args={"connect_timeout": settings.db_connect_timeout_s},
+    )
     with connectable.connect() as connection:
         context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
         with context.begin_transaction():

@@ -1,4 +1,9 @@
-"""Modelo: métricas vs baseline, validación walk-forward, SHAP y K-Means (para el jurado)."""
+"""Modelo: métricas vs baseline, validación walk-forward, SHAP, corto plazo (1 y 3 meses),
+acciones individuales y K-Means (para el jurado).
+
+Las secciones `acciones` y `kmeans_acciones` de /modelo/metricas son opcionales: con la API
+anterior la página muestra lo de antes (K-Means de v2, sin la sección de acciones).
+"""
 
 import pandas as pd
 import streamlit as st
@@ -7,9 +12,15 @@ from app.components import api
 from app.components.formato import (
     COBERTURA_NOMINAL,
     kmeans_df,
+    kmeans_vigente,
+    lectura_acciones,
     mejor_en,
+    normalizar_kmeans,
+    notas_texto,
     numero,
     pct,
+    tabla_acciones_test,
+    tabla_acciones_validacion,
     tabla_modelo_vs_baseline,
 )
 from app.components.graficas import (
@@ -53,7 +64,9 @@ def tabla_formateada(df: pd.DataFrame) -> pd.DataFrame:
 iniciar("Cómo se construyó y evaluó el modelo · transparencia para el jurado")
 m = cargar(api.metricas_modelo)
 metricas_test = m.get("metricas_test") or {}
-km = m.get("kmeans") or {}
+km, km_nuevo = kmeans_vigente(m)
+km_previo = normalizar_kmeans(m.get("kmeans"))
+acciones = m.get("acciones") if isinstance(m.get("acciones"), dict) else {}
 por_k = km.get("metricas_por_k") or []
 ks = sorted(int(f["k"]) for f in por_k) or [2, 6]
 
@@ -222,10 +235,154 @@ with s2:
     )
     st.markdown("\n".join(lineas) or "Sin datos de SHAP.")
 
+# --- Corto plazo (1 y 3 meses) ---
+corto = m.get("corto") if isinstance(m.get("corto"), dict) else {}
+horizontes_corto = corto.get("horizontes") or {}
+if horizontes_corto:
+    seccion("Corto plazo · 1 y 3 meses · test único")
+    st.markdown(
+        " ".join(
+            [
+                insignia(f"Producción: {corto.get('version_produccion') or '—'}", "sube"),
+                insignia(f"Métricas válidas: {corto.get('version_evaluada') or '—'}", "acento"),
+                insignia("Test evaluado una sola vez, sin recalibrar"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    filas_corto = []
+    for etiqueta, h in horizontes_corto.items():
+        for quien, nombre in (("modelo", "Modelo"), ("baseline", "Baseline")):
+            t = ((h.get("test") or {}).get(quien) or {}).get("global") or {}
+            v = ((h.get("validacion") or {}).get(quien) or {}).get("global") or {}
+            filas_corto.append(
+                {
+                    "Horizonte": etiqueta,
+                    "Alternativa": nombre,
+                    "Pinball media (test) ↓": numero(t.get("pinball_media"), 4),
+                    "Cobertura P10–P90 (test)": pct(t.get("cobertura_p10_p90"), 1),
+                    "Cobertura (validación)": pct(v.get("cobertura_p10_p90"), 1),
+                    "RMSE (test)": numero(t.get("rmse_log"), 4),
+                    "R² (test)": numero(t.get("r2_log"), 3),
+                }
+            )
+    c1, c2 = st.columns([1.4, 1])
+    with c1:
+        st.dataframe(pd.DataFrame(filas_corto), hide_index=True, width="stretch")
+        st.caption(
+            f"Cobertura nominal del intervalo P10–P90: {COBERTURA_NOMINAL:.0%}. Conjunto "
+            "elegido en validación: "
+            + ", ".join(f"{e} → {h.get('conjunto_elegido')}" for e, h in horizontes_corto.items())
+            + "."
+        )
+    with c2:
+        for etiqueta, h in horizontes_corto.items():
+            t = h.get("test") or {}
+            pm = ((t.get("modelo") or {}).get("global") or {}).get("pinball_media")
+            pb = ((t.get("baseline") or {}).get("global") or {}).get("pinball_media")
+            veredicto = mejor_en("pinball_media", pm, pb)
+            kpi(
+                f"Pinball {etiqueta} · test",
+                numero(pm, 4),
+                f"{veredicto} · baseline {numero(pb, 4)}",
+                veredicto.startswith("▲"),
+            )
+    for h in horizontes_corto.values():
+        if h.get("conclusion"):
+            nota(h["conclusion"], "aviso", f"Lectura honesta · {h.get('dias')} días hábiles")
+    if corto.get("nota_mediana"):
+        nota(corto["nota_mediana"], "aviso", "Limitación de la mediana (P50)")
+    if corto.get("nota_produccion"):
+        nota(corto["nota_produccion"], "info", "¿Qué versión se sirve?")
+
+# --- Acciones individuales ---
+if acciones:
+    seccion("Acciones individuales · MSFT, NVDA y WALMEX.MX")
+    periodo_acc = acciones.get("periodo_test") or {}
+    st.markdown(
+        " ".join(
+            [
+                insignia(f"Versión {acciones.get('version') or '—'}", "acento"),
+                insignia("Solo largo plazo (12 meses)"),
+                insignia(f"Test {periodo_acc.get('inicio', '—')} → {periodo_acc.get('fin', '—')}"),
+                insignia("⚠ Sesgo de supervivencia", "aviso"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    lectura = lectura_acciones(acciones)
+    if lectura:
+        nota("\n".join(lectura), "aviso", "Lectura honesta · test único por acción")
+    a1, a2 = st.columns([1.3, 1])
+    with a1:
+        tabla_val_acc = tabla_acciones_validacion(acciones)
+        st.markdown("**Validación walk-forward · pinball media por alternativa (↓ mejor)**")
+        if tabla_val_acc.empty:
+            nota("No hay métricas de validación de acciones.", "aviso")
+        else:
+            st.dataframe(tabla_val_acc, hide_index=True, width="stretch")
+            st.caption(
+                "(a) cuantiles históricos propios de cada acción · (b) LightGBM apilado de las "
+                "3 acciones · (c) modelo de índices aplicado a la acción, solo como referencia "
+                "(vio esos periodos). ★ = alternativa elegida por acción, solo con validación."
+            )
+    with a2:
+        nota(
+            "Para cada acción se eligió, solo con la validación walk-forward, entre su "
+            "baseline histórico y el modelo apilado. Después se evaluó el test una sola vez, "
+            "sin reajustar nada (regla de validación tras usar el test). Por eso se reporta "
+            "también cuando la elección resultó peor en test.",
+            "info",
+            "¿Cómo se eligió?",
+        )
+    tabla_test_acc = tabla_acciones_test(acciones)
+    st.markdown("**Test único (fuera de muestra) · alternativa elegida vs baseline**")
+    if tabla_test_acc.empty:
+        nota("No hay métricas de test de acciones.", "aviso")
+    else:
+        st.dataframe(tabla_test_acc, hide_index=True, width="stretch")
+        st.caption(
+            "▲ Modelo = el modelo tiene menos pinball que el baseline · ▼ Baseline = el "
+            "baseline es mejor · ■ Usa el baseline = la acción no usa modelo."
+        )
+    for texto in notas_texto(acciones.get("notas")):
+        nota(texto, "info")
+
 # --- K-Means ---
-seccion("Perfiles de riesgo · K-Means")
+seccion("Perfiles de riesgo · K-Means" + (" · con acciones" if km_nuevo else ""))
+k_opt = km.get("k_optimo_metricas")
+k_fijado = k_opt is not None and k_opt != km.get("k_elegido")
+if km_nuevo:
+    insignias = [
+        insignia(f"K-Means vigente: {km.get('version') or 'con acciones'}", "acento"),
+        insignia(
+            f"k = {km.get('k_elegido') or '—'}"
+            + (" · fijado por interpretabilidad" if k_fijado else "")
+        ),
+    ]
+    if k_fijado:
+        insignias.append(insignia(f"Óptimo por métricas: k = {k_opt}", "aviso"))
+    insignias.append(insignia(f"Anterior (sin acciones): k = {km_previo.get('k_elegido') or '—'}"))
+    st.markdown(" ".join(insignias), unsafe_allow_html=True)
+    nota(
+        str(
+            km.get("advertencia")
+            or "El k elegido cambió al agregar las acciones: revisa las métricas por k."
+        ),
+        "info" if k_fijado else "aviso",
+        (
+            f"¿Por qué k = {km.get('k_elegido')} y no el óptimo por métricas?"
+            if k_fijado
+            else "Advertencia del agrupamiento"
+        ),
+    )
 dfk = kmeans_df(por_k, *rango_k)
-st.plotly_chart(kmeans_metricas(dfk, km.get("k_elegido")), width="stretch")
+st.plotly_chart(kmeans_metricas(dfk, km.get("k_elegido"), k_opt), width="stretch")
+if k_fijado:
+    st.caption(
+        f"★ = k usado (k = {km.get('k_elegido')}) · ◇ = óptimo por el criterio combinado de "
+        f"Silueta y Davies-Bouldin (k = {k_opt})."
+    )
 q1, q2 = st.columns([1.2, 1])
 with q1:
     if not dfk.empty:
@@ -237,7 +394,14 @@ with q1:
                 "davies_bouldin": "Davies-Bouldin ↓",
             }
         )
-        vista.insert(1, "Elegido", ["★ sí" if k == km.get("k_elegido") else "" for k in vista["k"]])
+        vista.insert(
+            1,
+            "Elegido",
+            [
+                "★ usado" if k == km.get("k_elegido") else ("◇ óptimo" if k == k_opt else "")
+                for k in vista["k"]
+            ],
+        )
         st.dataframe(vista.round(3), hide_index=True, width="stretch")
 with q2:
     nota(
@@ -258,12 +422,27 @@ if asign:
         if c in tabla_a
     ]
     tabla_a = tabla_a[columnas].copy()
+    if "perfil" in tabla_a:
+        tabla_a["perfil"] = tabla_a["perfil"].fillna("—")
     for c in ("rendimiento_anual", "volatilidad_anual"):
         if c in tabla_a:
             tabla_a[c] = [pct(v, 1) for v in tabla_a[c]]
     if "sharpe" in tabla_a:
         tabla_a["sharpe"] = [numero(v, 2) for v in tabla_a["sharpe"]]
     st.dataframe(tabla_a, hide_index=True, width="stretch")
+
+if km_nuevo and (km_previo.get("metricas_por_k") or km_previo.get("asignacion")):
+    with st.expander(f"K-Means anterior, sin acciones (k = {km_previo.get('k_elegido')})"):
+        dfp = kmeans_df(km_previo.get("metricas_por_k") or [], 1, 100)
+        if not dfp.empty:
+            st.dataframe(dfp.round(3), hide_index=True, width="stretch")
+        previos = [
+            {"instrumento": a.get("instrumento"), "perfil anterior": a.get("perfil")}
+            for a in km_previo.get("asignacion") or []
+        ]
+        if previos:
+            st.dataframe(pd.DataFrame(previos), hide_index=True, width="stretch")
+        st.caption(km_previo.get("justificacion") or "")
 
 st.caption(f"Cobertura nominal del intervalo P10–P90: {COBERTURA_NOMINAL:.0%}.")
 aviso()

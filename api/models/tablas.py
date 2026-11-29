@@ -102,6 +102,10 @@ class Simulacion(Base):
     )
     monto: Mapped[Decimal] = mapped_column(Numeric(16, 2))
     plazo_anios: Mapped[float] = mapped_column(Float)
+    # largo_12m | corto_3m | corto_1m (en corto, plazo_anios = meses / 12).
+    horizonte: Mapped[str] = mapped_column(
+        String(12), default="largo_12m", server_default="largo_12m"
+    )
     version_modelo: Mapped[str | None] = mapped_column(String(20), index=True)
     resultado: Mapped[dict[str, Any]] = mapped_column(JSONType)
     creado_en: Mapped[datetime] = mapped_column(

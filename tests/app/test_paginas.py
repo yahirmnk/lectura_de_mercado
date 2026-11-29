@@ -1,19 +1,23 @@
 """Pruebas de las páginas con `streamlit.testing.v1.AppTest` y la API falsa (sin red)."""
 
+import json
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from app.components import api
+from app.components.api import MOTIVO_CORTO_NO_DISPONIBLE
 from app.components.theme import AVISO_LEGAL
 
 MAIN = str(Path(__file__).resolve().parents[2] / "app" / "main.py")
 PAGINAS = [
-    "pages/1_Inicio.py",
-    "pages/2_Simulador.py",
-    "pages/3_Comparador.py",
-    "pages/4_Asistente_IA.py",
-    "pages/5_Modelo.py",
+    "paginas/1_Inicio.py",
+    "paginas/2_Simulador.py",
+    "paginas/3_Comparador.py",
+    "paginas/4_Asistente_IA.py",
+    "paginas/5_Modelo.py",
+    "paginas/6_Estrategia.py",
 ]
 
 
@@ -40,7 +44,7 @@ def test_pagina_carga_con_aviso(api_falsa, pagina: str) -> None:  # noqa: ANN001
 
 
 def test_simulador_guarda_id_y_compara_con_cetes(api_falsa) -> None:  # noqa: ANN001
-    at = _abrir("pages/2_Simulador.py")
+    at = _abrir("paginas/2_Simulador.py")
     assert not at.exception
     sim_id = at.session_state["ultima_simulacion_id"]
     historial = at.session_state["historial_simulaciones"]
@@ -56,8 +60,8 @@ def test_simulador_guarda_id_y_compara_con_cetes(api_falsa) -> None:  # noqa: AN
 
 
 def test_asistente_explica_la_ultima_simulacion(api_falsa) -> None:  # noqa: ANN001
-    at = _abrir("pages/2_Simulador.py")
-    at.switch_page("pages/4_Asistente_IA.py")
+    at = _abrir("paginas/2_Simulador.py")
+    at.switch_page("paginas/4_Asistente_IA.py")
     at.run()
     assert not at.exception
     assert ("POST", "/explicacion") in api_falsa.llamadas
@@ -68,8 +72,8 @@ def test_asistente_explica_la_ultima_simulacion(api_falsa) -> None:  # noqa: ANN
 
 def test_asistente_muestra_insignia_de_gemini(api_falsa) -> None:  # noqa: ANN001
     api_falsa.fuente_explicacion, api_falsa.modelo_llm = "llm", "gemini-3.8-flash"
-    at = _abrir("pages/2_Simulador.py")
-    at.switch_page("pages/4_Asistente_IA.py")
+    at = _abrir("paginas/2_Simulador.py")
+    at.switch_page("paginas/4_Asistente_IA.py")
     at.run()
     assert not at.exception
     html = _html(at)
@@ -78,7 +82,7 @@ def test_asistente_muestra_insignia_de_gemini(api_falsa) -> None:  # noqa: ANN00
 
 
 def test_comparador_filtra_por_perfil(api_falsa) -> None:  # noqa: ANN001
-    at = _abrir("pages/3_Comparador.py")
+    at = _abrir("paginas/3_Comparador.py")
     at.sidebar.multiselect[0].set_value(["conservador"]).run()
     assert not at.exception
     opciones = at.main.multiselect[0].options
@@ -90,8 +94,123 @@ def test_api_caida_mensaje_amable(api_caida, pagina: str) -> None:  # noqa: ANN0
     at = _abrir(pagina)
     assert not at.exception
     html = _html(at)
-    if pagina != "pages/4_Asistente_IA.py":  # el asistente sin historial pide simular
+    if pagina != "paginas/4_Asistente_IA.py":  # el asistente sin historial pide simular
         assert "No pudimos conectar" in html
     assert "SIN CONEXIÓN" in html
     assert "Traceback" not in html
     assert AVISO_LEGAL in html
+
+
+# --- Horizonte corto plazo (Mejora 1) ---
+
+TODOS_HORIZONTES = {"largo_12m", "corto_3m", "corto_1m"}
+
+
+def _radio_horizonte(at: AppTest):  # noqa: ANN202 - elemento de AppTest
+    """Radio «Horizonte de la proyección» de la página."""
+    return next(r for r in at.radio if r.label == "Horizonte de la proyección")
+
+
+def _eje_x_abanico(at: AppTest) -> str:
+    """Título del eje X del abanico (primera gráfica Plotly de la página)."""
+    figura = json.loads(at.get("plotly_chart")[0].proto.spec)
+    return figura["layout"]["xaxis"]["title"]["text"]
+
+
+def test_simulador_selector_horizonte_sin_cortos(api_falsa) -> None:  # noqa: ANN001
+    # API sin la ruta /simulaciones/horizontes (404): solo el largo plazo disponible.
+    at = _abrir("paginas/2_Simulador.py")
+    assert not at.exception
+    radio = _radio_horizonte(at)
+    assert radio.value == "largo_12m"
+    assert any("próximamente" in o for o in radio.options)
+    assert _eje_x_abanico(at) == "Años"
+    radio.set_value("corto_3m").run()
+    assert not at.exception
+    html = _html(at)
+    assert MOTIVO_CORTO_NO_DISPONIBLE in html
+    assert AVISO_LEGAL in html
+    assert "Traceback" not in html and "Servicio no disponible" not in html
+    assert all("horizonte" not in c for c in api_falsa.cuerpos_simulacion)
+
+
+def test_simulador_corto_503_nota_amable(api_falsa) -> None:  # noqa: ANN001
+    # La ruta dice que está disponible pero el POST responde 503: nota, no error crudo.
+    api_falsa.horizontes_disponibles = TODOS_HORIZONTES
+    at = _abrir("paginas/2_Simulador.py")
+    api_falsa.horizontes_disponibles = {"largo_12m"}  # el POST falla con 503
+    _radio_horizonte(at).set_value("corto_1m").run()
+    assert not at.exception
+    html = _html(at)
+    assert "Corto plazo · aún no disponible" in html
+    assert "Servicio no disponible" not in html
+
+
+def test_simulador_corto_disponible(api_falsa) -> None:  # noqa: ANN001
+    api_falsa.horizontes_disponibles = TODOS_HORIZONTES
+    at = _abrir("paginas/2_Simulador.py")
+    _radio_horizonte(at).set_value("corto_3m").run()
+    assert not at.exception
+    html = _html(at)
+    assert "Resultado · SPY" in html and "3 meses" in html
+    assert "Horizonte corto · 3 meses" in html
+    assert "variables técnicas" in html
+    assert "Nota de moneda de prueba." in html
+    # Plazo fijo en lugar del slider de años.
+    assert not [s for s in at.slider if s.label == "Plazo (años)"]
+    fijo = next(t for t in at.text_input if t.label.startswith("Plazo (fijo"))
+    assert fijo.disabled and fijo.value == "3 meses"
+    assert _eje_x_abanico(at) == "Meses"
+    # CETES se simula con el mismo horizonte.
+    cuerpos = api_falsa.cuerpos_simulacion
+    assert {"instrumento": "CETES28", "horizonte": "corto_3m"}.items() <= cuerpos[-1].items()
+    historial = at.session_state["historial_simulaciones"]
+    assert {(h["instrumento"], h["horizonte"]) for h in historial[:2]} == {
+        ("SPY", "corto_3m"),
+        ("CETES28", "corto_3m"),
+    }
+    # 1 mes: eje en semanas.
+    _radio_horizonte(at).set_value("corto_1m").run()
+    assert not at.exception
+    assert _eje_x_abanico(at) == "Semanas"
+    assert "Horizonte corto · 1 mes" in _html(at)
+
+
+def test_simulador_memo_por_horizonte(api_falsa) -> None:  # noqa: ANN001
+    api_falsa.horizontes_disponibles = TODOS_HORIZONTES
+    at = _abrir("paginas/2_Simulador.py")
+    posts_largo = api_falsa.llamadas.count(("POST", "/simulaciones"))
+    _radio_horizonte(at).set_value("corto_3m").run()
+    posts_corto = api_falsa.llamadas.count(("POST", "/simulaciones"))
+    assert posts_corto > posts_largo  # otro horizonte → otra simulación
+    _radio_horizonte(at).set_value("largo_12m").run()
+    _radio_horizonte(at).set_value("corto_3m").run()
+    assert not at.exception
+    assert api_falsa.llamadas.count(("POST", "/simulaciones")) == posts_corto
+    llaves = at.session_state["_simulaciones_memo"].keys()
+    assert {ll[-1] for ll in llaves} == {"largo_12m", "corto_3m"}
+
+
+def test_asistente_muestra_horizonte(api_falsa) -> None:  # noqa: ANN001
+    api_falsa.horizontes_disponibles = TODOS_HORIZONTES
+    at = _abrir("paginas/2_Simulador.py")
+    _radio_horizonte(at).set_value("corto_1m").run()
+    at.switch_page("paginas/4_Asistente_IA.py")
+    at.run()
+    assert not at.exception
+    assert "Horizonte corto · 1 mes" in _html(at)
+    assert "(corto plazo)" in at.selectbox[0].options[0]
+
+
+def test_comparador_horizonte_corto(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir("paginas/3_Comparador.py")
+    _radio_horizonte(at).set_value("corto_3m").run()
+    assert not at.exception
+    assert MOTIVO_CORTO_NO_DISPONIBLE in _html(at)  # sin cortos: usa el largo plazo
+    api_falsa.horizontes_disponibles = TODOS_HORIZONTES
+    api.limpiar_cache()  # los horizontes se guardan en caché
+    at = _abrir("paginas/3_Comparador.py")
+    _radio_horizonte(at).set_value("corto_3m").run()
+    assert not at.exception
+    assert "3 meses · corto plazo" in _html(at)
+    assert all(c.get("horizonte") == "corto_3m" for c in api_falsa.cuerpos_simulacion[-3:])

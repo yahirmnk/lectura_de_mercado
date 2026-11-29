@@ -100,3 +100,44 @@ def test_simular_no_se_cachea(api_falsa) -> None:  # noqa: ANN001 - fixture
     b = api.simular(1000, 2, "SPY")
     assert a["id"] != b["id"]
     assert api_falsa.llamadas.count(("POST", "/simulaciones")) == 2
+
+
+def test_horizontes_404_solo_largo(api_falsa) -> None:  # noqa: ANN001 - fixture
+    hs = {h["clave"]: h for h in api.horizontes()}
+    assert list(hs) == ["largo_12m", "corto_3m", "corto_1m"]
+    assert hs["largo_12m"]["disponible"]
+    assert not hs["corto_3m"]["disponible"] and not hs["corto_1m"]["disponible"]
+    assert hs["corto_3m"]["motivo"]
+
+
+def test_horizontes_503_y_sin_conexion(monkeypatch: pytest.MonkeyPatch) -> None:
+    _parchear(monkeypatch, RespuestaFalsa(503, {"detail": "Modelos no cargados."}))
+    assert [h["disponible"] for h in api.horizontes()] == [True, False, False]
+    api.horizontes.clear()
+    _parchear(monkeypatch, requests.ConnectionError("rechazada"))
+    assert [h["disponible"] for h in api.horizontes()] == [True, False, False]
+
+
+def test_horizontes_disponibles_y_en_cache(api_falsa) -> None:  # noqa: ANN001 - fixture
+    api_falsa.horizontes_disponibles = {"largo_12m", "corto_3m"}
+    hs = {h["clave"]: h for h in api.horizontes()}
+    api.horizontes()
+    assert hs["corto_3m"]["disponible"] and hs["corto_3m"]["motivo"] is None
+    assert not hs["corto_1m"]["disponible"]
+    assert hs["corto_3m"]["etiqueta"] == "Corto plazo · 3 meses"  # etiqueta de la interfaz
+    assert api_falsa.llamadas.count(("GET", "/simulaciones/horizontes")) == 1
+
+
+def test_simular_envia_horizonte_solo_en_corto(api_falsa) -> None:  # noqa: ANN001 - fixture
+    api_falsa.horizontes_disponibles = {"largo_12m", "corto_1m"}
+    api.simular(1000, 5, "SPY")
+    sim = api.simular(1000, 5, "SPY", "corto_1m")
+    assert "horizonte" not in api_falsa.cuerpos_simulacion[0]
+    assert api_falsa.cuerpos_simulacion[1]["horizonte"] == "corto_1m"
+    assert sim["plazo_meses"] == 1
+
+
+def test_simular_corto_no_disponible_lanza_503(api_falsa) -> None:  # noqa: ANN001 - fixture
+    with pytest.raises(api.ErrorAPI) as e:
+        api.simular(1000, 5, "SPY", "corto_3m")
+    assert e.value.codigo == 503

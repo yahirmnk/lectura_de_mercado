@@ -19,6 +19,7 @@ from core.config import Settings
 from etl.features import columnas_explicativas
 
 COLUMNA_INDICADOR = "indice_ixic"
+PREFIJO_INTERACCION = "ixic_x_"
 
 
 def cargar_features(settings: Settings) -> pd.DataFrame:
@@ -50,18 +51,69 @@ def columnas_conjunto(df: pd.DataFrame, conjunto: str, settings: Settings) -> li
     """Variables X de un conjunto candidato definido en `settings.ml_featuresets`."""
     if conjunto not in settings.ml_featuresets:
         raise ValueError(f"Conjunto desconocido: {conjunto}")
-    excluidas = set(settings.ml_excluded_features) | set(settings.ml_featuresets[conjunto])
+    excluidas = (
+        set(settings.ml_excluded_features)
+        | set(settings.ml_featuresets[conjunto])
+        | set(settings.ml_technical_features)
+    )
     cols = [c for c in columnas_explicativas(df) if c not in excluidas]
     if settings.ml_index_indicator and COLUMNA_INDICADOR not in cols:
         cols.append(COLUMNA_INDICADOR)
     return cols
 
 
-def preparar_dataset(df: pd.DataFrame, columnas: list[str], settings: Settings) -> pd.DataFrame:
-    """Filas de los índices de entrenamiento con todas las X y el target completos."""
+def columnas_corto(df: pd.DataFrame, conjunto: str, settings: Settings) -> list[str]:
+    """Variables X de un conjunto de corto plazo (`settings.ml_corto_conjuntos`).
+
+    Base = un conjunto de 12 m (sin técnicas); extras: "tecnicas" agrega
+    `ml_technical_features` presentes en `df`; "interacciones" agrega
+    `ixic_x_<v>` = indice_ixic * v para cada v de `ml_corto_interacciones`.
+    """
+    if conjunto not in settings.ml_corto_conjuntos:
+        raise ValueError(f"Conjunto corto desconocido: {conjunto}")
+    definicion = settings.ml_corto_conjuntos[conjunto]
+    extras = set(definicion.get("extras", []))
+    desconocidos = extras - {"tecnicas", "interacciones"}
+    if desconocidos:
+        raise ValueError(f"Grupos de variables desconocidos: {sorted(desconocidos)}")
+    cols = columnas_conjunto(df, definicion["base"], settings)
+    if "tecnicas" in extras:
+        faltan = [c for c in settings.ml_technical_features if c not in df.columns]
+        if faltan:
+            raise ValueError(f"Faltan variables técnicas (corre el ETL): {faltan}")
+        cols += [c for c in settings.ml_technical_features if c not in cols]
+    if "interacciones" in extras:
+        cols += [
+            f"{PREFIJO_INTERACCION}{v}"
+            for v in settings.ml_corto_interacciones
+            if v in df.columns and f"{PREFIJO_INTERACCION}{v}" not in cols
+        ]
+    return cols
+
+
+def agregar_derivadas(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    """Agrega `indice_ixic` y las interacciones `ixic_x_<v>` que pida `columnas`."""
+    interacciones = [c for c in columnas if c.startswith(PREFIJO_INTERACCION)]
+    out = df
+    if COLUMNA_INDICADOR in columnas or interacciones:
+        out = agregar_indicador(out)
+    for c in interacciones:
+        v = c[len(PREFIJO_INTERACCION) :]
+        out[c] = out[COLUMNA_INDICADOR].astype("float64") * out[v].astype("float64")
+    return out
+
+
+def preparar_dataset(
+    df: pd.DataFrame, columnas: list[str], settings: Settings, target: str | None = None
+) -> pd.DataFrame:
+    """Filas de los índices de entrenamiento con todas las X y el target completos.
+
+    `target` por defecto es `settings.ml_target` (12 m).
+    """
+    target = target or settings.ml_target
     base = df[df["ticker"].isin(settings.ml_train_tickers)]
-    base = agregar_indicador(base) if COLUMNA_INDICADOR in columnas else base
-    base = base[["ticker", *columnas, settings.ml_target]].dropna()
+    base = agregar_derivadas(base, columnas)
+    base = base[["ticker", *columnas, target]].dropna()
     base = base.reset_index().sort_values(["fecha", "ticker"], kind="stable")
     for c in columnas:
         if base[c].dtype == bool:
@@ -85,6 +137,27 @@ def separar_train_test(
     if fin_train <= 0:
         raise ValueError("No quedan fechas de entrenamiento con esa purga y periodo de test.")
     return unicas[:fin_train], unicas[pos_test:]
+
+
+def separar_train_test_periodo(
+    fechas: pd.Series | pd.DatetimeIndex, inicio_test: str, fin_test: str, purga: int
+) -> tuple[pd.DatetimeIndex, pd.DatetimeIndex]:
+    """Partición con un periodo de test FIJO [inicio_test, fin_test] y `purga` fechas de hueco.
+
+    Train = fechas con posición < pos(inicio_test) - purga: el target (t + purga) de la
+    última fecha de train se realiza antes del test. Las fechas posteriores a `fin_test`
+    no se usan (ni en train ni en test).
+    """
+    unicas = pd.DatetimeIndex(sorted(pd.unique(pd.DatetimeIndex(fechas))))
+    ini, fin = pd.Timestamp(inicio_test), pd.Timestamp(fin_test)
+    pos_test = int(np.searchsorted(unicas.values, ini.to_datetime64(), side="left"))
+    fin_train = pos_test - purga
+    if fin_train <= 0:
+        raise ValueError("No quedan fechas de entrenamiento con esa purga y periodo de test.")
+    test = unicas[(unicas >= ini) & (unicas <= fin)]
+    if test.empty:
+        raise ValueError("El periodo de test no tiene fechas con target.")
+    return unicas[:fin_train], test
 
 
 def folds_por_fecha(
@@ -116,7 +189,7 @@ def ultima_fila_features(
 ) -> tuple[pd.Timestamp, pd.DataFrame]:
     """Última fecha con todas las X completas de un índice (condiciones actuales)."""
     base = df[df["ticker"] == ticker]
-    base = agregar_indicador(base) if COLUMNA_INDICADOR in columnas else base
+    base = agregar_derivadas(base, columnas)
     completas = base[columnas].dropna()
     if completas.empty:
         raise ValueError(f"No hay filas completas de variables para {ticker}")

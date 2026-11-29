@@ -7,7 +7,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import explicacion, instrumentos, mercado, modelo, salud, simulaciones
+from api.routers import (
+    estrategia,
+    explicacion,
+    instrumentos,
+    mercado,
+    modelo,
+    salud,
+    simulaciones,
+)
 from api.schemas.comun import AVISO
 from api.services.estado import cargar_estado
 from core.config import Settings, get_settings
@@ -32,6 +40,11 @@ TAGS = [
     {"name": "Explicación (LLM)", "description": "Texto en lenguaje natural del resultado."},
     {"name": "Modelo", "description": "Métricas de evaluación del modelo vigente."},
     {"name": "Mercado", "description": "Indicadores de México, cierres e historia (Inicio)."},
+    {
+        "name": "Estrategia",
+        "description": "Backtest histórico educativo de la señal P10 (índice o CETES) vs "
+        "comprar y mantener; en test empata con comprar y mantener (ADR-008).",
+    },
 ]
 
 
@@ -51,7 +64,7 @@ def sembrar_al_arrancar(settings: Settings) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Carga UNA vez el contexto de Monte Carlo y la metadata; siembra la BD."""
+    """Carga UNA vez el contexto de Monte Carlo, la metadata y el backtest; siembra la BD."""
     settings = get_settings()
     app.state.modelos = cargar_estado(settings)
     sembrar_al_arrancar(settings)
@@ -75,7 +88,7 @@ def crear_app() -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
-    for r in (salud, instrumentos, simulaciones, explicacion, modelo, mercado):
+    for r in (salud, instrumentos, simulaciones, explicacion, modelo, mercado, estrategia):
         aplicacion.include_router(r.router)
     return aplicacion
 

@@ -116,12 +116,16 @@ def construir_observaciones(
     return obs.dropna(subset=VARIABLES).reset_index(drop=True)
 
 
-def cargar_observaciones(settings: Settings) -> pd.DataFrame:
-    """Lee las series limpias del ETL y arma la tabla instrumento-ventana."""
+def cargar_observaciones(settings: Settings, tickers: list[str] | None = None) -> pd.DataFrame:
+    """Lee las series limpias del ETL y arma la tabla instrumento-ventana.
+
+    `tickers` por defecto es `settings.yf_tickers` (índices y ETFs, como en v1/v2); con
+    acciones se pasa `[*yf_tickers, *yf_acciones]`.
+    """
     carpeta = Path(settings.data_dir) / "processed" / "series"
     precios = {
         t: pd.read_parquet(carpeta / f"{nombre_archivo(t)}.parquet")["close"]
-        for t in settings.yf_tickers
+        for t in (tickers or settings.yf_tickers)
     }
     cetes = pd.read_parquet(carpeta / "cetes28.parquet")["cetes28"]
     return construir_observaciones(precios, cetes, settings)
@@ -183,18 +187,25 @@ def etiquetar_clusters(centroides: pd.DataFrame) -> dict[int, str]:
     return {int(c): nombres[i] for i, c in enumerate(orden)}
 
 
-def ajustar_perfiles(obs: pd.DataFrame, k: int, semilla: int) -> dict:
+def ajustar_perfiles(
+    obs: pd.DataFrame, k: int, semilla: int, obs_ajuste: pd.DataFrame | None = None
+) -> dict:
     """Ajusta scaler + K-Means y asigna a cada instrumento su perfil de riesgo.
 
+    Si se da `obs_ajuste`, el scaler y el K-Means se ajustan solo con esas ventanas y las de
+    `obs` únicamente se clasifican con el modelo ya ajustado (no mueven los centroides).
     Perfil del instrumento = cluster más frecuente entre sus ventanas (moda). También se
     reporta el cluster de su vector promedio y la proporción de ventanas por perfil.
     """
-    escalador = StandardScaler().fit(obs[VARIABLES])
-    X = escalador.transform(obs[VARIABLES])
-    km = KMeans(n_clusters=k, n_init=20, random_state=semilla).fit(X)
+    ajuste = obs if obs_ajuste is None else obs_ajuste
+    escalador = StandardScaler().fit(ajuste[VARIABLES])
+    km = KMeans(n_clusters=k, n_init=20, random_state=semilla).fit(
+        escalador.transform(ajuste[VARIABLES])
+    )
     centroides = pd.DataFrame(escalador.inverse_transform(km.cluster_centers_), columns=VARIABLES)
     etiquetas = etiquetar_clusters(centroides)
-    obs = obs.assign(cluster=km.labels_, perfil=[etiquetas[int(c)] for c in km.labels_])
+    clusters = km.predict(escalador.transform(obs[VARIABLES]))
+    obs = obs.assign(cluster=clusters, perfil=[etiquetas[int(c)] for c in clusters])
     reparto = pd.crosstab(obs["instrumento"], obs["perfil"], normalize="index")
     orden = ETIQUETAS.get(k, sorted(reparto.columns))
     reparto = reparto.reindex(columns=[e for e in orden if e in reparto.columns])

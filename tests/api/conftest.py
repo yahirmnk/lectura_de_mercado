@@ -1,5 +1,6 @@
 """Fixtures de la API: SQLite en memoria, contexto de Monte Carlo falso y metadata sintética."""
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from api.services.estado import EstadoModelos
 from api.services.seed import sembrar
 from core.config import Settings, get_settings
 from core.db import get_db
-from ml.montecarlo import ContextoMC
+from ml.montecarlo import ContextoAcciones, ContextoCorto, ContextoMC
 
 METRICAS_MODELO = {
     "n": 100,
@@ -100,6 +101,28 @@ def contexto_falso() -> ContextoMC:
         fechas_condiciones={"^GSPC": "2026-11-27", "^IXIC": "2026-11-27"},
         version="v2",
     )
+
+
+def contexto_falso_con_cortos() -> ContextoMC:
+    """Contexto falso con los horizontes cortos de 1 y 3 meses cargados."""
+    ctx = contexto_falso()
+    for clave, meses, dias, escala in (("corto_1m", 1, 21, 0.3), ("corto_3m", 3, 63, 0.5)):
+        ctx.cortos[clave] = ContextoCorto(
+            horizonte=clave,
+            dias=dias,
+            meses=meses,
+            cuantiles_modelo={
+                i: {"q10": -0.12 * escala, "q50": 0.02 * escala, "q90": 0.13 * escala}
+                for i in ("^GSPC", "^IXIC")
+            },
+            cuantiles_base={
+                i: {"q10": -0.13 * escala, "q50": 0.025 * escala, "q90": 0.14 * escala}
+                for i in ("^GSPC", "^IXIC")
+            },
+            fechas_condiciones={"^GSPC": "2026-11-27", "^IXIC": "2026-11-27"},
+            version="corto-v1-prod",
+        )
+    return ctx
 
 
 def escribir_perfiles(directorio: Path) -> None:
@@ -192,11 +215,175 @@ def client(
 
 
 @pytest.fixture
+def client_con_cortos(
+    monkeypatch: pytest.MonkeyPatch, settings_api: Settings, sesiones: sessionmaker[Session]
+) -> Iterator[TestClient]:
+    """Cliente con contexto falso que incluye los horizontes cortos."""
+    estado = EstadoModelos(contexto=contexto_falso_con_cortos(), metadata=metadata_falsa())
+    _montar(monkeypatch, settings_api, sesiones, estado)
+    with TestClient(api_main.app) as c:
+        yield c
+    api_main.app.dependency_overrides.clear()
+
+
+@pytest.fixture
 def client_sin_modelo(
     monkeypatch: pytest.MonkeyPatch, settings_api: Settings, sesiones: sessionmaker[Session]
 ) -> Iterator[TestClient]:
     """Cliente con el `cargar_estado` real apuntando a un models/ sin artefactos."""
     _montar(monkeypatch, settings_api, sesiones, None)
+    with TestClient(api_main.app) as c:
+        yield c
+    api_main.app.dependency_overrides.clear()
+
+
+ACCIONES = ("MSFT", "NVDA", "WALMEX.MX")
+
+
+def contexto_falso_con_acciones() -> ContextoMC:
+    """Contexto falso con las tres acciones cargadas (cuantiles log plausibles)."""
+    ctx = contexto_falso()
+    ctx.acciones = ContextoAcciones(
+        cuantiles_anio1={
+            "MSFT": {"q10": -0.25, "q50": 0.16, "q90": 0.49},
+            "NVDA": {"q10": -0.45, "q50": 0.34, "q90": 1.07},
+            "WALMEX.MX": {"q10": -0.22, "q50": 0.13, "q90": 0.41},
+        },
+        cuantiles_base={
+            "MSFT": {"q10": -0.12, "q50": 0.20, "q90": 0.59},
+            "NVDA": {"q10": -0.45, "q50": 0.34, "q90": 1.07},
+            "WALMEX.MX": {"q10": -0.12, "q50": 0.10, "q90": 0.37},
+        },
+        alternativas={"MSFT": "modelo", "NVDA": "baseline", "WALMEX.MX": "modelo"},
+        fechas_condiciones=dict.fromkeys(ACCIONES, "2026-11-27"),
+        monedas={"MSFT": "USD", "NVDA": "USD", "WALMEX.MX": "MXN"},
+        version="acciones-v1-prod",
+    )
+    return ctx
+
+
+def _m(pinball: float) -> dict[str, float]:
+    """Bloque de métricas mínimo con la pinball media dada."""
+    return {"n": 100, "rmse_log": 0.2, "r2_log": -0.1, "pinball_media": pinball}
+
+
+KMEANS_ACCIONES = {
+    "k_elegido": 3,
+    "k_optimo_metricas": 6,
+    "justificacion_optimo": "k=6: mejor rango combinado de Silueta y Davies-Bouldin.",
+    "ajuste_sin_acciones": True,
+    "justificacion": "k=3 fijado por interpretabilidad (ADR-009).",
+    "variables": ["rendimiento_anual", "volatilidad_anual", "drawdown_maximo", "sharpe"],
+    "n_observaciones": 2430,
+    "metricas_por_k": [
+        {"k": 2, "inercia": 6543.6, "silueta": 0.431, "davies_bouldin": 1.056},
+        {"k": 3, "inercia": 4126.4, "silueta": 0.488, "davies_bouldin": 0.791},
+        {"k": 6, "inercia": 1943.2, "silueta": 0.455, "davies_bouldin": 0.699},
+    ],
+    "asignacion": [
+        {"instrumento": "NVDA", "perfil": "moderado"},
+        {"instrumento": "SPY", "perfil": "moderado"},
+    ],
+    "comparacion_version_previa": {
+        "version_previa": "v2",
+        "k_previo": 3,
+        "perfiles": [
+            {"instrumento": "CETES28", "cambia": False},
+            {"instrumento": "SPY", "cambia": False},
+        ],
+    },
+}
+
+
+def metadata_acciones_falsa() -> dict[str, dict]:
+    """Metadata mínima de acciones-v1 (evaluada) y acciones-v1-prod (producción)."""
+    test = {
+        "MSFT": {"alternativa_elegida": "modelo", "baseline": _m(0.0527), "modelo": _m(0.0494)},
+        "NVDA": {"alternativa_elegida": "baseline", "baseline": _m(0.1299)},
+        "WALMEX.MX": {
+            "alternativa_elegida": "modelo",
+            "baseline": _m(0.0542),
+            "modelo": _m(0.0627),
+        },
+    }
+    validacion = {
+        a: {"baseline": _m(0.05), "modelo": _m(0.048), "referencia_indices": _m(0.054)}
+        for a in ("global", *ACCIONES)
+    }
+    v1 = {
+        "version": "acciones-v1",
+        "tipo": "evaluado",
+        "fecha_entrenamiento": "2026-11-29T01:08:35",
+        "horizonte": "largo_12m",
+        "target": "target_ret_12m",
+        "acciones": list(ACCIONES),
+        "monedas": {"MSFT": "USD", "NVDA": "USD", "WALMEX.MX": "MXN"},
+        "nota_sesgo": "Sesgo de supervivencia: se eligieron sabiendo que son exitosas.",
+        "criterio_eleccion": "menor pinball media en validación",
+        "alternativa_por_accion": {"MSFT": "modelo", "NVDA": "baseline", "WALMEX.MX": "modelo"},
+        "periodos": {"test": {"inicio": "2022-11-25", "fin": "2025-11-25"}},
+        "metricas_validacion": validacion,
+        "metricas_test": test,
+    }
+    prod = {
+        "version": "acciones-v1-prod",
+        "tipo": "produccion",
+        "fecha_entrenamiento": "2026-11-29T01:08:59",
+        "metricas_reportadas": {"fuente": "acciones-v1", "metricas_test": test},
+        "kmeans": KMEANS_ACCIONES,
+    }
+    return {"acciones-v1": v1, "acciones-v1-prod": prod}
+
+
+def escribir_artefactos_acciones(settings: Settings) -> None:
+    """perfiles_riesgo.csv (k = 6) y metadata.json de acciones en el models/ temporal."""
+    for version, meta in metadata_acciones_falsa().items():
+        carpeta = Path(settings.models_dir) / version
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+    perfiles = {
+        "CETES28": "conservador",
+        "^GSPC": "moderado-conservador",
+        "^IXIC": "moderado-conservador",
+        "SPY": "moderado-conservador",
+        "QQQ": "moderado-conservador",
+        "VOO": "moderado-conservador",
+        "MSFT": "moderado-conservador",
+        "NVDA": "agresivo",
+        "WALMEX.MX": "moderado-conservador",
+    }
+    df = pd.DataFrame(
+        {
+            "instrumento": list(perfiles),
+            "rendimiento_anual": 0.1,
+            "volatilidad_anual": 0.2,
+            "drawdown_maximo": -0.25,
+            "sharpe": 0.3,
+            "perfil": list(perfiles.values()),
+            "n_ventanas": 287,
+            "prop_agresivo": [0.39 if k == "NVDA" else 0.0 for k in perfiles],
+            "prop_muy agresivo": [0.24 if k == "NVDA" else 0.0 for k in perfiles],
+        }
+    )
+    df.to_csv(
+        Path(settings.models_dir)
+        / settings.model_version_acciones_produccion
+        / "perfiles_riesgo.csv",
+        index=False,
+    )
+
+
+@pytest.fixture
+def client_con_acciones(
+    monkeypatch: pytest.MonkeyPatch, settings_api: Settings, sesiones: sessionmaker[Session]
+) -> Iterator[TestClient]:
+    """Cliente con acciones cargadas, K-Means de acciones (k = 6) y su metadata."""
+    escribir_artefactos_acciones(settings_api)
+    estado = EstadoModelos(
+        contexto=contexto_falso_con_acciones(),
+        metadata={**metadata_falsa(), **metadata_acciones_falsa()},
+    )
+    _montar(monkeypatch, settings_api, sesiones, estado)
     with TestClient(api_main.app) as c:
         yield c
     api_main.app.dependency_overrides.clear()
