@@ -9,10 +9,10 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 - [x] Repositorio en GitHub con este kit
 - [ ] `uv sync` y `docker compose up db` funcionando en local
 - [ ] Bucket S3 creado en Learner Lab
-- [ ] ETL: yfinance (^GSPC, ^IXIC, SPY, QQQ, VOO, ^VIX)
-- [ ] ETL: Banxico SIE (CETES 28, tasa objetivo, tipo de cambio, INPC)
-- [ ] ETL: FRED (Fed Funds, Treasury 10Y)
-- [ ] Limpieza + variables + carga a `raw/` y `processed/`
+- [x] ETL: yfinance (^GSPC, ^IXIC, SPY, QQQ, VOO, ^VIX)
+- [x] ETL: Banxico SIE (CETES 28, tasa objetivo, tipo de cambio, INPC)
+- [x] ETL: FRED (Fed Funds, Treasury 10Y)
+- [x] Limpieza + variables + carga a `raw/` y `processed/` (local; S3 desactivado)
 
 ## Domingo 29 nov · Modelo
 - [ ] Baseline (cuantiles históricos)
