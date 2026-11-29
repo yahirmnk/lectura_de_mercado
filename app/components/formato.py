@@ -396,8 +396,9 @@ def _primero(d: dict[str, Any], *claves: str) -> Any:
 def normalizar_kmeans(km: dict[str, Any] | None) -> dict[str, Any]:
     """Unifica el formato de `kmeans` (v2) y `kmeans_acciones` (nuevo) de /modelo/metricas.
 
-    Devuelve {k_elegido, metricas_por_k, asignacion, advertencia, justificacion, variables,
-    version}; `asignacion` siempre es una lista de dicts con la clave `instrumento`.
+    Devuelve {k_elegido, k_optimo_metricas, justificacion_optimo, metricas_por_k, asignacion,
+    advertencia, justificacion, variables, version}; `asignacion` siempre es una lista de
+    dicts con la clave `instrumento`.
     """
     km = km or {}
     asign = _primero(km, "asignacion", "perfiles_por_instrumento", "perfiles") or []
@@ -407,8 +408,11 @@ def normalizar_kmeans(km: dict[str, Any] | None) -> dict[str, Any]:
             for k, v in asign.items()
         ]
     k = _primero(km, "k_elegido", "k")
+    k_opt = km.get("k_optimo_metricas")
     return {
         "k_elegido": int(k) if es_numero(k) else None,
+        "k_optimo_metricas": int(k_opt) if es_numero(k_opt) else None,
+        "justificacion_optimo": km.get("justificacion_optimo"),
         "metricas_por_k": _primero(km, "metricas_por_k", "metricas") or [],
         "asignacion": [a for a in asign if isinstance(a, dict)],
         "advertencia": km.get("advertencia"),

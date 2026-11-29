@@ -11,9 +11,9 @@ from app.components.theme import AVISO_LEGAL
 from tests.app.conftest import ACCIONES, INSTRUMENTOS, NOTA_SESGO_API, metricas_nuevas
 
 MAIN = str(Path(__file__).resolve().parents[2] / "app" / "main.py")
-SIMULADOR = "pages/2_Simulador.py"
-COMPARADOR = "pages/3_Comparador.py"
-MODELO = "pages/5_Modelo.py"
+SIMULADOR = "paginas/2_Simulador.py"
+COMPARADOR = "paginas/3_Comparador.py"
+MODELO = "paginas/5_Modelo.py"
 TODOS_HORIZONTES = {"largo_12m", "corto_3m", "corto_1m"}
 DESTACADA = "pa-nota-aviso pa-nota-destacada"
 
@@ -215,8 +215,13 @@ def test_modelo_con_secciones_de_acciones(api_falsa) -> None:  # noqa: ANN001
     assert "■ NVDA: usa el baseline" in html
     assert "▼ WALMEX.MX: el modelo se eligió en validación, pero en el test único pierde" in html
     assert "Nota de acciones de prueba." in html
+    assert "Corto plazo · 1 y 3 meses · test único" in html
+    assert "Conclusión corto de prueba." in html and "Nota de mediana de prueba." in html
     assert "Advertencia K-Means de prueba" in html
-    assert "k = 6" in html and "k elegido = 6" in html
+    assert "k = 3 · fijado por interpretabilidad" in html
+    assert "Óptimo por métricas: k = 6" in html and "k elegido = 3" in html
+    kmeans = next(d.value for d in at.dataframe if "Elegido" in d.value.columns)
+    assert "★ usado" in list(kmeans["Elegido"]) and "◇ óptimo" in list(kmeans["Elegido"])
     tablas = [d.value for d in at.dataframe]
     validacion = next(t for t in tablas if "Elegida en validación" in t.columns)
     assert list(validacion["Elegida en validación"]) == ["★ modelo", "★ baseline", "★ modelo"]
@@ -230,7 +235,7 @@ def test_modelo_api_vieja_muestra_lo_de_antes(api_falsa) -> None:  # noqa: ANN00
     at = _abrir(MODELO)
     assert not at.exception
     html = _html(at)
-    assert "Acciones individuales" not in html
+    assert "Acciones individuales" not in html and "Corto plazo · 1 y 3" not in html
     assert "k elegido = 3" in html
     assert "Advertencia del agrupamiento" not in html
     assert AVISO_LEGAL in html
@@ -270,7 +275,8 @@ def test_funciones_de_acciones() -> None:
 def test_kmeans_vigente_y_tablas() -> None:
     m = metricas_nuevas()
     km, nuevo = f.kmeans_vigente(m)
-    assert nuevo and km["k_elegido"] == 6 and len(km["asignacion"]) == 2
+    assert nuevo and km["k_elegido"] == 3 and len(km["asignacion"]) == 2
+    assert km["k_optimo_metricas"] == 6
     viejo, es_nuevo = f.kmeans_vigente({"kmeans": m["kmeans"]})
     assert not es_nuevo and viejo["k_elegido"] == 3
     assert f.normalizar_kmeans({"perfiles": {"SPY": "moderado"}})["asignacion"] == [
@@ -297,3 +303,10 @@ def test_paleta_de_seis_perfiles() -> None:
         "Perfil moderado",
         "Perfil agresivo",
     ]
+
+
+def test_mapa_riesgo_no_recorta_la_etiqueta_mas_alta() -> None:
+    mapa = g.mapa_riesgo(INSTRUMENTOS + ACCIONES)
+    y_max = max(a["rendimiento_anual"] for a in INSTRUMENTOS + ACCIONES) * 100
+    assert mapa.layout.yaxis.range[1] >= y_max + 3
+    assert all(t.cliponaxis is False for t in mapa.data)

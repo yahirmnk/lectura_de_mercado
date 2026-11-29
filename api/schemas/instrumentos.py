@@ -20,8 +20,8 @@ class InstrumentoOut(BaseModel):
                     "tipo": "etf",
                     "moneda": "USD",
                     "indice_referencia": "^GSPC",
-                    "perfil_riesgo": "moderado-conservador",
-                    "pct_ventanas_agresivo": 0.0,
+                    "perfil_riesgo": "moderado",
+                    "pct_ventanas_agresivo": 0.223,
                     "rendimiento_anual": 0.094,
                     "volatilidad_anual": 0.183,
                     "drawdown_maximo": -0.254,
@@ -38,8 +38,8 @@ class InstrumentoOut(BaseModel):
                     "tipo": "accion",
                     "moneda": "USD",
                     "indice_referencia": None,
-                    "perfil_riesgo": "agresivo",
-                    "pct_ventanas_agresivo": 0.634,
+                    "perfil_riesgo": "moderado",
+                    "pct_ventanas_agresivo": 0.359,
                     "rendimiento_anual": 0.381,
                     "volatilidad_anual": 0.524,
                     "drawdown_maximo": -0.565,
@@ -66,8 +66,8 @@ class InstrumentoOut(BaseModel):
     )
     perfil_riesgo: str | None = Field(
         None,
-        description="Clúster K-Means (ver `version_kmeans` y `k`): con k = 6, conservador / "
-        "moderado-conservador / moderado / moderado-agresivo / agresivo / muy agresivo.",
+        description="Clúster K-Means (ver `version_kmeans` y `k`): con k = 3, conservador / "
+        "moderado / agresivo (ADR-009).",
     )
     pct_ventanas_agresivo: float | None = Field(
         None,

@@ -20,7 +20,7 @@ from app.components.theme import AVISO_LEGAL
 from tests.app.conftest import backtest
 
 MAIN = str(Path(__file__).resolve().parents[2] / "app" / "main.py")
-PAGINA = "pages/6_Estrategia.py"
+PAGINA = "paginas/6_Estrategia.py"
 
 
 def _abrir() -> AppTest:

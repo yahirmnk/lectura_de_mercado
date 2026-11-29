@@ -400,8 +400,10 @@ def ejecutar_acciones(
 def entrenar_kmeans_acciones(settings: Settings, obs: pd.DataFrame | None = None) -> dict[str, Any]:
     """K-Means con índices, ETFs, CETES y acciones (mismas variables y ventanas de 3 años).
 
-    k automático (Silueta + Davies-Bouldin, codo para desempatar) salvo `kmeans_k`.
-    Agrega `comparacion_k_v2`: perfiles con el k de la versión servida, para documentar
+    k fijado por `kmeans_k_acciones` (interpretabilidad, ADR-009); si es None, `kmeans_k`
+    o la elección automática (Silueta + Davies-Bouldin, codo para desempatar). El óptimo
+    por métricas siempre se calcula y se devuelve en `k_optimo` / `razon_optimo`.
+    Agrega `comparacion_previa`: perfiles con el k de la versión servida, para documentar
     si cambian los perfiles de los instrumentos existentes.
     """
     if obs is None:
@@ -409,12 +411,35 @@ def entrenar_kmeans_acciones(settings: Settings, obs: pd.DataFrame | None = None
         obs = clustering.cargar_observaciones(settings, tickers)
     X = clustering.StandardScaler().fit_transform(obs[clustering.VARIABLES])
     tabla = clustering.evaluar_k(X, settings.kmeans_k_range, settings.ml_seed)
-    if settings.kmeans_k is not None:
+    k_optimo, razon_optimo = clustering.elegir_k(tabla)
+    if settings.kmeans_k_acciones is not None:
+        k = settings.kmeans_k_acciones
+        razon = (
+            f"k={k} fijado por interpretabilidad (conservador, moderado y agresivo, igual que "
+            f"el perfil de riesgo del usuario; ADR-009). El óptimo por métricas era k="
+            f"{k_optimo}: {razon_optimo.split(': ', 1)[-1]}"
+        )
+    elif settings.kmeans_k is not None:
         k, razon = settings.kmeans_k, "k fijado en la configuración (kmeans_k)."
     else:
-        k, razon = clustering.elegir_k(tabla)
-    resultado = clustering.ajustar_perfiles(obs, k, settings.ml_seed)
-    resultado.update(tabla_k=tabla, k=k, razon=razon, n_observaciones=len(obs))
+        k, razon = k_optimo, razon_optimo
+    obs_ajuste = None
+    if settings.kmeans_ajuste_sin_acciones:
+        obs_ajuste = obs[~obs["instrumento"].isin(settings.yf_acciones)]
+        razon += (
+            " Centroides ajustados solo con índices, ETFs y CETES; las acciones se clasifican "
+            "con ese modelo (con ellas en el ajuste, k = 3 junta a los índices con CETES)."
+        )
+    resultado = clustering.ajustar_perfiles(obs, k, settings.ml_seed, obs_ajuste)
+    resultado.update(
+        ajuste_sin_acciones=obs_ajuste is not None,
+        tabla_k=tabla,
+        k=k,
+        razon=razon,
+        k_optimo=k_optimo,
+        razon_optimo=razon_optimo,
+        n_observaciones=len(obs),
+    )
 
     previo = directorio_version(settings, settings.model_version_produccion)
     k_previo = None
@@ -425,7 +450,7 @@ def entrenar_kmeans_acciones(settings: Settings, obs: pd.DataFrame | None = None
         antes = pd.read_csv(previo / "perfiles_riesgo.csv").set_index("instrumento")["perfil"]
         mismo_k = resultado
         if k_previo and int(k_previo) != k:
-            mismo_k = clustering.ajustar_perfiles(obs, int(k_previo), settings.ml_seed)
+            mismo_k = clustering.ajustar_perfiles(obs, int(k_previo), settings.ml_seed, obs_ajuste)
         ahora = mismo_k["asignacion"].set_index("instrumento")["perfil"]
         comparacion["perfiles"] = [
             {
@@ -538,6 +563,9 @@ def ejecutar_produccion_acciones(
             "metricas_por_k": km["tabla_k"],
             "k_elegido": km["k"],
             "justificacion": km["razon"],
+            "k_optimo_metricas": km["k_optimo"],
+            "ajuste_sin_acciones": km["ajuste_sin_acciones"],
+            "justificacion_optimo": km["razon_optimo"],
             "centroides": km["centroides"],
             "asignacion": km["asignacion"],
             "comparacion_version_previa": km["comparacion_previa"],

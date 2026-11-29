@@ -251,6 +251,7 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
                 mode="markers+text",
                 text=grupo["clave"],
                 textposition="top center",
+                cliponaxis=False,  # que la etiqueta del punto más alto no se recorte
                 marker=dict(
                     size=16,
                     color=color,
@@ -269,8 +270,11 @@ def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
     x = df["volatilidad_anual"].dropna() * 100
     y = df["rendimiento_anual"].dropna() * 100
     if not x.empty and not y.empty:
-        fig.update_xaxes(range=[min(-2.0, x.min() - 2), x.max() + 3])
-        fig.update_yaxes(range=[y.min() - 1.5, y.max() + 1.5])
+        # Margen proporcional al rango: arriba deja lugar a la etiqueta del punto más alto
+        # (p. ej. NVDA, muy por encima del resto) y a la derecha al marcador más volátil.
+        alto, ancho = max(y.max() - y.min(), 1.0), max(x.max() - x.min(), 1.0)
+        fig.update_xaxes(range=[min(-2.0, x.min() - 2), x.max() + max(3.0, 0.08 * ancho)])
+        fig.update_yaxes(range=[y.min() - max(1.5, 0.06 * alto), y.max() + max(3.0, 0.14 * alto)])
     fig.update_xaxes(title="Riesgo: volatilidad anual (%)", ticksuffix="%")
     fig.update_yaxes(title="Rendimiento anual histórico (%)", ticksuffix="%")
     fig.update_layout(hovermode="closest")
@@ -455,8 +459,13 @@ def shap_barras(shap_top: list[dict[str, Any]], n: int) -> go.Figure:
     return estilo_figura(fig, max(300, 28 * len(df) + 100))
 
 
-def kmeans_metricas(df: pd.DataFrame, k_elegido: int | None) -> go.Figure:
-    """Codo (inercia), Silueta y Davies-Bouldin por k, con el k elegido marcado."""
+def kmeans_metricas(
+    df: pd.DataFrame, k_elegido: int | None, k_optimo: int | None = None
+) -> go.Figure:
+    """Codo (inercia), Silueta y Davies-Bouldin por k, con el k elegido (★) marcado.
+
+    Si `k_optimo` difiere del elegido (k fijado por interpretabilidad), se marca con ◇.
+    """
     fig = make_subplots(
         rows=1,
         cols=3,
@@ -500,6 +509,26 @@ def kmeans_metricas(df: pd.DataFrame, k_elegido: int | None) -> go.Figure:
                     mode="markers",
                     marker=dict(size=16, symbol="star", color=COLORES["texto"]),
                     name=f"k elegido = {k_elegido}",
+                    showlegend=False,
+                    hoverinfo="skip",
+                ),
+                row=1,
+                col=i,
+            )
+        if k_optimo is not None and k_optimo != k_elegido and k_optimo in set(df["k"]):
+            fila = df[df["k"] == k_optimo].iloc[0]
+            fig.add_trace(
+                go.Scatter(
+                    x=[k_optimo],
+                    y=[fila[col]],
+                    mode="markers",
+                    marker=dict(
+                        size=15,
+                        symbol="diamond-open",
+                        color=COLORES["aviso"],
+                        line=dict(width=2),
+                    ),
+                    name=f"óptimo por métricas = {k_optimo}",
                     showlegend=False,
                     hoverinfo="skip",
                 ),

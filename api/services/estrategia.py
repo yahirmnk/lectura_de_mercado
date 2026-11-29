@@ -33,6 +33,16 @@ def _rejilla(resultados: dict[str, Any], ticker: str) -> list[dict[str, Any]]:
     return [{k: f.get(k) for k in CAMPOS_REJILLA} for f in filas]
 
 
+def _conclusion(resultados: dict[str, Any], ticker: str, moneda: str) -> str:
+    """Conclusión con las cifras de la moneda pedida; si no se puede, la guardada (MXN)."""
+    from ml.estrategia import conclusion_activo
+
+    try:
+        return conclusion_activo(resultados, ticker, moneda)
+    except (KeyError, TypeError, ValueError):
+        return (resultados.get("conclusion") or {}).get(ticker, "")
+
+
 def armar_backtest(resultados: dict[str, Any], ticker: str, moneda: str) -> dict[str, Any]:
     """Respuesta del backtest para un ticker y una moneda."""
     metricas_t = resultados["metricas"][ticker]
@@ -57,7 +67,7 @@ def armar_backtest(resultados: dict[str, Any], ticker: str, moneda: str) -> dict
         "curvas": {p: (curvas_t.get(p) or {}).get(moneda) or [] for p in PERIODOS},
         "rejilla_validacion": _rejilla(resultados, ticker),
         "supuestos": {k: str(v) for k, v in (resultados.get("supuestos") or {}).items()},
-        "conclusion": (resultados.get("conclusion") or {}).get(ticker, ""),
+        "conclusion": _conclusion(resultados, ticker, moneda),
         "nota_adr008": resultados.get("nota_adr008"),
         "aviso": AVISO,
     }

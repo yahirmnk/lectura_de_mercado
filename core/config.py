@@ -218,6 +218,12 @@ class Settings(BaseSettings):
     # --- ML: K-Means de perfiles de riesgo ---
     kmeans_k_range: list[int] = [2, 3, 4, 5, 6]
     kmeans_k: int | None = None  # None = elección automática (silueta + DB + codo)
+    # K-Means con acciones: k fijado por interpretabilidad (3 perfiles = perfil de riesgo del
+    # usuario). El óptimo por métricas se sigue calculando y reportando (ver ADR-009).
+    kmeans_k_acciones: int | None = 3
+    # Los centroides se ajustan sin las acciones (índices, ETFs y CETES, como en v2) y las
+    # acciones solo se clasifican; con ellas en el ajuste, k = 3 junta índices y CETES.
+    kmeans_ajuste_sin_acciones: bool = True
     kmeans_start_year: int = 2000
     kmeans_window_days: int = 756  # ventana móvil de 3 años por instrumento
     kmeans_step_days: int = 21  # avance mensual de la ventana
@@ -271,12 +277,16 @@ class Settings(BaseSettings):
         """URL de conexión para SQLAlchemy (driver psycopg 3).
 
         Usuario y contraseña se codifican para soportar caracteres como @, : o /.
+        `localhost` se cambia por `127.0.0.1`: en Windows, psycopg intenta primero `::1`
+        (donde no escucha el contenedor) y se queda esperando hasta el `connect_timeout`
+        o, sin él, indefinidamente (era la causa de que `alembic current` se colgara).
         """
         usuario = quote_plus(self.postgres_user)
         contrasena = quote_plus(self.postgres_password)
+        host = "127.0.0.1" if self.postgres_host.lower() == "localhost" else self.postgres_host
         return (
             f"postgresql+psycopg://{usuario}:{contrasena}"
-            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
+            f"@{host}:{self.postgres_port}/{self.postgres_db}"
         )
 
 

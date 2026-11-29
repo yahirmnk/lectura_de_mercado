@@ -178,7 +178,7 @@ with p1:
         "info",
         "1 · Simula",
     )
-    st.page_link("pages/2_Simulador.py", label="Ir al simulador →", icon="📈")
+    st.page_link("paginas/2_Simulador.py", label="Ir al simulador →", icon="📈")
 with p2:
     nota(
         "Pon varios instrumentos lado a lado y ubícalos en el mapa riesgo-rendimiento con "
@@ -186,7 +186,7 @@ with p2:
         "info",
         "2 · Compara",
     )
-    st.page_link("pages/3_Comparador.py", label="Ir al comparador →", icon="⚖️")
+    st.page_link("paginas/3_Comparador.py", label="Ir al comparador →", icon="⚖️")
 with p3:
     nota(
         "Recibe una explicación en lenguaje sencillo de tu resultado y consulta cómo se "
@@ -194,7 +194,7 @@ with p3:
         "info",
         "3 · Entiende",
     )
-    st.page_link("pages/4_Asistente_IA.py", label="Ir al asistente →", icon="💬")
+    st.page_link("paginas/4_Asistente_IA.py", label="Ir al asistente →", icon="💬")
 
 st.caption(f"Fuente: {mercado.get('fuente', '')}.")
 aviso()

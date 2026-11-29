@@ -268,8 +268,11 @@ def _m(pinball: float) -> dict[str, float]:
 
 
 KMEANS_ACCIONES = {
-    "k_elegido": 6,
-    "justificacion": "k=6: mejor rango combinado de Silueta y Davies-Bouldin.",
+    "k_elegido": 3,
+    "k_optimo_metricas": 6,
+    "justificacion_optimo": "k=6: mejor rango combinado de Silueta y Davies-Bouldin.",
+    "ajuste_sin_acciones": True,
+    "justificacion": "k=3 fijado por interpretabilidad (ADR-009).",
     "variables": ["rendimiento_anual", "volatilidad_anual", "drawdown_maximo", "sharpe"],
     "n_observaciones": 2430,
     "metricas_por_k": [
@@ -278,15 +281,15 @@ KMEANS_ACCIONES = {
         {"k": 6, "inercia": 1943.2, "silueta": 0.455, "davies_bouldin": 0.699},
     ],
     "asignacion": [
-        {"instrumento": "NVDA", "perfil": "agresivo"},
-        {"instrumento": "SPY", "perfil": "moderado-conservador"},
+        {"instrumento": "NVDA", "perfil": "moderado"},
+        {"instrumento": "SPY", "perfil": "moderado"},
     ],
     "comparacion_version_previa": {
         "version_previa": "v2",
         "k_previo": 3,
         "perfiles": [
             {"instrumento": "CETES28", "cambia": False},
-            {"instrumento": "SPY", "cambia": True},
+            {"instrumento": "SPY", "cambia": False},
         ],
     },
 }

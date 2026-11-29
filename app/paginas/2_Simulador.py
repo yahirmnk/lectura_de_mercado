@@ -408,5 +408,5 @@ with st.expander("Supuestos del cálculo"):
     st.write(sim.get("supuestos", ""))
     st.caption(f"Id de la simulación: {sim['id']}")
 
-st.page_link("pages/4_Asistente_IA.py", label="Pide al asistente que te lo explique →", icon="💬")
+st.page_link("paginas/4_Asistente_IA.py", label="Pide al asistente que te lo explique →", icon="💬")
 aviso()

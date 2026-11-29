@@ -247,8 +247,9 @@ def metricas_nuevas() -> dict[str, Any]:
     }
     m["kmeans_acciones"] = {
         "version": "acciones-v1-prod",
-        "k": 6,
-        "advertencia": "Advertencia K-Means de prueba: k = 6 en el borde del rango.",
+        "k": 3,
+        "k_optimo_metricas": 6,
+        "advertencia": "Advertencia K-Means de prueba: k = 3 fijado; el óptimo era k = 6.",
         "metricas_por_k": [
             {"k": k, "inercia": 6000 / k, "silueta": 0.45, "davies_bouldin": 0.7}
             for k in range(2, 7)
@@ -277,6 +278,25 @@ def metricas_nuevas() -> dict[str, Any]:
                 "prop_moderado": 0.30,
             },
         ],
+    }
+    g = {"pinball_media": 0.0108, "cobertura_p10_p90": 0.746, "rmse_log": 0.044, "r2_log": -0.01}
+    m["corto"] = {
+        "version_evaluada": "corto-v1",
+        "version_produccion": "corto-v1-prod",
+        "horizontes": {
+            "1m": {
+                "dias": 21,
+                "conjunto_elegido": "TI",
+                "validacion": {"modelo": {"global": g}, "baseline": {"global": g}},
+                "test": {
+                    "modelo": {"global": g},
+                    "baseline": {"global": {**g, "pinball_media": 0.0110}},
+                },
+                "conclusion": "Conclusión corto de prueba.",
+            }
+        },
+        "nota_mediana": "Nota de mediana de prueba.",
+        "nota_produccion": "Nota de producción corto.",
     }
     return m
 

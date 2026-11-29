@@ -1,5 +1,5 @@
-"""Modelo: métricas vs baseline, validación walk-forward, SHAP, acciones individuales y
-K-Means (para el jurado).
+"""Modelo: métricas vs baseline, validación walk-forward, SHAP, corto plazo (1 y 3 meses),
+acciones individuales y K-Means (para el jurado).
 
 Las secciones `acciones` y `kmeans_acciones` de /modelo/metricas son opcionales: con la API
 anterior la página muestra lo de antes (K-Means de v2, sin la sección de acciones).
@@ -235,6 +235,66 @@ with s2:
     )
     st.markdown("\n".join(lineas) or "Sin datos de SHAP.")
 
+# --- Corto plazo (1 y 3 meses) ---
+corto = m.get("corto") if isinstance(m.get("corto"), dict) else {}
+horizontes_corto = corto.get("horizontes") or {}
+if horizontes_corto:
+    seccion("Corto plazo · 1 y 3 meses · test único")
+    st.markdown(
+        " ".join(
+            [
+                insignia(f"Producción: {corto.get('version_produccion') or '—'}", "sube"),
+                insignia(f"Métricas válidas: {corto.get('version_evaluada') or '—'}", "acento"),
+                insignia("Test evaluado una sola vez, sin recalibrar"),
+            ]
+        ),
+        unsafe_allow_html=True,
+    )
+    filas_corto = []
+    for etiqueta, h in horizontes_corto.items():
+        for quien, nombre in (("modelo", "Modelo"), ("baseline", "Baseline")):
+            t = ((h.get("test") or {}).get(quien) or {}).get("global") or {}
+            v = ((h.get("validacion") or {}).get(quien) or {}).get("global") or {}
+            filas_corto.append(
+                {
+                    "Horizonte": etiqueta,
+                    "Alternativa": nombre,
+                    "Pinball media (test) ↓": numero(t.get("pinball_media"), 4),
+                    "Cobertura P10–P90 (test)": pct(t.get("cobertura_p10_p90"), 1),
+                    "Cobertura (validación)": pct(v.get("cobertura_p10_p90"), 1),
+                    "RMSE (test)": numero(t.get("rmse_log"), 4),
+                    "R² (test)": numero(t.get("r2_log"), 3),
+                }
+            )
+    c1, c2 = st.columns([1.4, 1])
+    with c1:
+        st.dataframe(pd.DataFrame(filas_corto), hide_index=True, width="stretch")
+        st.caption(
+            f"Cobertura nominal del intervalo P10–P90: {COBERTURA_NOMINAL:.0%}. Conjunto "
+            "elegido en validación: "
+            + ", ".join(f"{e} → {h.get('conjunto_elegido')}" for e, h in horizontes_corto.items())
+            + "."
+        )
+    with c2:
+        for etiqueta, h in horizontes_corto.items():
+            t = h.get("test") or {}
+            pm = ((t.get("modelo") or {}).get("global") or {}).get("pinball_media")
+            pb = ((t.get("baseline") or {}).get("global") or {}).get("pinball_media")
+            veredicto = mejor_en("pinball_media", pm, pb)
+            kpi(
+                f"Pinball {etiqueta} · test",
+                numero(pm, 4),
+                f"{veredicto} · baseline {numero(pb, 4)}",
+                veredicto.startswith("▲"),
+            )
+    for h in horizontes_corto.values():
+        if h.get("conclusion"):
+            nota(h["conclusion"], "aviso", f"Lectura honesta · {h.get('dias')} días hábiles")
+    if corto.get("nota_mediana"):
+        nota(corto["nota_mediana"], "aviso", "Limitación de la mediana (P50)")
+    if corto.get("nota_produccion"):
+        nota(corto["nota_produccion"], "info", "¿Qué versión se sirve?")
+
 # --- Acciones individuales ---
 if acciones:
     seccion("Acciones individuales · MSFT, NVDA y WALMEX.MX")
@@ -290,27 +350,39 @@ if acciones:
 
 # --- K-Means ---
 seccion("Perfiles de riesgo · K-Means" + (" · con acciones" if km_nuevo else ""))
+k_opt = km.get("k_optimo_metricas")
+k_fijado = k_opt is not None and k_opt != km.get("k_elegido")
 if km_nuevo:
-    st.markdown(
-        " ".join(
-            [
-                insignia(f"K-Means vigente: {km.get('version') or 'con acciones'}", "acento"),
-                insignia(f"k = {km.get('k_elegido') or '—'}"),
-                insignia(f"Anterior (sin acciones): k = {km_previo.get('k_elegido') or '—'}"),
-            ]
+    insignias = [
+        insignia(f"K-Means vigente: {km.get('version') or 'con acciones'}", "acento"),
+        insignia(
+            f"k = {km.get('k_elegido') or '—'}"
+            + (" · fijado por interpretabilidad" if k_fijado else "")
         ),
-        unsafe_allow_html=True,
-    )
+    ]
+    if k_fijado:
+        insignias.append(insignia(f"Óptimo por métricas: k = {k_opt}", "aviso"))
+    insignias.append(insignia(f"Anterior (sin acciones): k = {km_previo.get('k_elegido') or '—'}"))
+    st.markdown(" ".join(insignias), unsafe_allow_html=True)
     nota(
         str(
             km.get("advertencia")
             or "El k elegido cambió al agregar las acciones: revisa las métricas por k."
         ),
-        "aviso",
-        "Advertencia del agrupamiento",
+        "info" if k_fijado else "aviso",
+        (
+            f"¿Por qué k = {km.get('k_elegido')} y no el óptimo por métricas?"
+            if k_fijado
+            else "Advertencia del agrupamiento"
+        ),
     )
 dfk = kmeans_df(por_k, *rango_k)
-st.plotly_chart(kmeans_metricas(dfk, km.get("k_elegido")), width="stretch")
+st.plotly_chart(kmeans_metricas(dfk, km.get("k_elegido"), k_opt), width="stretch")
+if k_fijado:
+    st.caption(
+        f"★ = k usado (k = {km.get('k_elegido')}) · ◇ = óptimo por el criterio combinado de "
+        f"Silueta y Davies-Bouldin (k = {k_opt})."
+    )
 q1, q2 = st.columns([1.2, 1])
 with q1:
     if not dfk.empty:
@@ -322,7 +394,14 @@ with q1:
                 "davies_bouldin": "Davies-Bouldin ↓",
             }
         )
-        vista.insert(1, "Elegido", ["★ sí" if k == km.get("k_elegido") else "" for k in vista["k"]])
+        vista.insert(
+            1,
+            "Elegido",
+            [
+                "★ usado" if k == km.get("k_elegido") else ("◇ óptimo" if k == k_opt else "")
+                for k in vista["k"]
+            ],
+        )
         st.dataframe(vista.round(3), hide_index=True, width="stretch")
 with q2:
     nota(

@@ -25,14 +25,14 @@ rama: mejoras
 - [x] Código: `ml/train_corto.py` con walk-forward (gap = h), Optuna y conjuntos M/T/TI/TC elegidos solo por validación. El test se evalúa una sola vez al final.
 - [x] 11 variables técnicas en el ETL (`ret_1w`, `ret_2w`, `rsi_14`, `dist_sma20`, `vol_1w`, `ratio_vol_1m_12m`, `z_ret_1m`, `corr_63d`, `beta_63d`, `ret_rel_1m`, `ret_rel_3m`) e interacciones `ixic_x_*`, sin look-ahead y con pruebas. `data/processed` regenerado.
 - [x] `simular(..., horizonte=...)` admite `largo_12m`, `corto_3m` y `corto_1m`. Con `largo_12m` la salida es idéntica a la de antes (verificado con una prueba).
-- [ ] ⛔ **ENTRENAMIENTO REAL BLOQUEADO.** El clasificador de permisos rechazó dos veces `uv run python -m ml.train_corto` ("Destructive or Unwanted Actions"; probablemente por la llamada a `subir_a_s3`, aunque está desactivada). **No reintentarlo ni rodearlo: requiere aprobación del usuario.** Comandos para el usuario:
+- [x] ✅ Entrenamiento real ejecutado por el usuario el 29 nov (`ml.train_corto` y `--produccion`). Antes: ⛔ **ENTRENAMIENTO REAL BLOQUEADO.** El clasificador de permisos rechazó dos veces `uv run python -m ml.train_corto` ("Destructive or Unwanted Actions"; probablemente por la llamada a `subir_a_s3`, aunque está desactivada). **No reintentarlo ni rodearlo: requiere aprobación del usuario.** Comandos para el usuario:
   - `uv run python -m ml.train_corto` → `models/corto-v1/` (validación y test una vez)
   - `uv run python -m ml.train_corto --produccion` → `models/corto-v1-prod/`
-- [ ] Comparación contra el baseline en test: pendiente del entrenamiento. Solo hay una validación de depuración con 2 trials, no concluyente: 1m ≈ 4 % mejor que el baseline; 3m ≈ empate.
+- [x] Comparación contra el baseline en test ([[EXP-009-corto-v1]]): 1m gana (0.0108 vs 0.0110), 3m pierde por poco (0.0189 vs 0.0186); cobertura baja (74.6 % y 70.7 %); P50 idéntica entre índices. Antes: Solo hay una validación de depuración con 2 trials, no concluyente: 1m ≈ 4 % mejor que el baseline; 3m ≈ empate.
 - [x] API: `horizonte` en `POST /simulaciones` (503 si no hay modelos cortos), `GET /simulaciones/horizontes`, `/salud` con `horizontes_disponibles` y migración `b3d1e7c2a4f5` aplicada
 - [x] Simulador, Comparador y Asistente: selector de horizonte. Los horizontes cortos aparecen como "próximamente" mientras no haya modelos, con una nota amable y sin errores. Pruebas de la app en verde (frontend-dev, sin commit todavía).
 - [x] pytest (189) y ruff en verde; commit de API e interfaz
-- [ ] EXP: pendiente de métricas reales
+- [x] EXP-009 registrado; métricas en la página Modelo. Horizontes cortos habilitados en la interfaz (verificado).
 
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)
 - [x] ETL: MSFT, NVDA y WALMEX.MX (MXN) con las 49 columnas de features y targets. Se descartan 49 días sin operación de WALMEX. Índices y ETFs byte-idénticos. 198 pruebas en verde.
@@ -64,7 +64,8 @@ _(fallos, reversiones y decisiones tomadas sin el usuario)_
 ## Resumen final (29 nov, 05:10)
 Rama `mejoras`, de `d54287a` a la última. **Sin push, sin tocar `main` y sin AWS.** `pytest`: 285 passed (antes 126). `ruff` limpio.
 
-### Mejora 1 · Horizonte corto (1 y 3 meses): ⚠️ PARCIAL
+### Mejora 1 · Horizonte corto (1 y 3 meses): ✅ COMPLETA (29 nov, tras el entrenamiento del usuario; ver abajo)
+_Estado original de la noche:_ ⚠️ PARCIAL
 - **Hecho:**
   - Código de entrenamiento (`ml/train_corto.py`) y 11 variables técnicas sin look-ahead.
   - `simular(horizonte=...)`, con `largo_12m` idéntico al anterior.
@@ -101,3 +102,10 @@ Rama `mejoras`, de `d54287a` a la última. **Sin push, sin tocar `main` y sin AW
 - `uv run alembic current` se queda colgado, aunque la BD y `alembic upgrade` funcionan; revisar `migrations/env.py`.
 - Aviso "Page not found" al abrir páginas de Streamlit por URL directa (pendiente desde el 28 nov).
 - La API y Streamlit quedaron **detenidos** (el sistema se quedó con poca memoria durante la noche). La BD en Docker sigue arriba.
+
+## Cierre de pendientes (29 nov, sesión con el usuario)
+- **Mejora 1 completa:** [[EXP-009-corto-v1]]. 1m gana, 3m pierde por poco, cobertura baja en test y P50 idéntica entre índices; todo reportado sin recalibrar. Horizontes cortos habilitados en el Simulador y el Comparador.
+- **K-Means:** k = 3 fijo, centroides sin acciones → [[ADR-009 K-Means con acciones k=3 por interpretabilidad]]. Con acciones en el ajuste, k = 3 dejaba los índices como "conservador" (igual que CETES); el usuario eligió ajustar sin acciones.
+- **WALMEX.MX:** se mantiene la elección de validación; se reporta que pierde en test.
+- **Detalles menores corregidos:** etiqueta de NVDA en el mapa (margen y `cliponaxis`), conclusión de `/estrategia/backtest` en la moneda pedida, `alembic current` (causa: `localhost` → `::1` en Windows; ahora `127.0.0.1` y `connect_timeout`), y "Page not found" (carpeta `app/pages` → `app/paginas` y alias oculto `/inicio`).
+- Capturas actualizadas, incluida `simulador_corto.png`.

@@ -42,6 +42,8 @@ def cargar_estado(settings: Settings) -> EstadoModelos:
         settings.model_version_produccion,
         settings.model_version_acciones,
         settings.model_version_acciones_produccion,
+        settings.model_version_corto,
+        settings.model_version_corto_produccion,
     )
     for version in dict.fromkeys(versiones):
         try:

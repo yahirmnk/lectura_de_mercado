@@ -151,7 +151,8 @@ def test_backtest_default_mxn(client_estrategia: TestClient) -> None:
     assert {"horizonte", "umbral", "sharpe", "operaciones", "puntaje"} <= set(
         datos["rejilla_validacion"][0]
     )
-    assert "empata" in datos["conclusion"] and datos["conclusion"].startswith("^GSPC")
+    assert "empata" in datos["conclusion"] and "umbral P10 > -13.0%" in datos["conclusion"]
+    assert "MXN." in datos["conclusion"] and "+17.00% anual" in datos["conclusion"]
     assert datos["supuestos"]["costos"] == "0.1% por operación"
     assert datos["nota_adr008"].startswith("ADR-008")
     assert datos["aviso"] == AVISO
@@ -165,7 +166,17 @@ def test_backtest_usd_ixic(client_estrategia: TestClient) -> None:
     assert datos["eleccion"]["umbral"] == -0.135
     assert datos["metricas"]["test"]["estrategia"]["rendimiento_anualizado"] == pytest.approx(0.16)
     assert datos["curvas"]["validacion"][-1]["estrategia"] == 102.0
-    assert datos["conclusion"].startswith("^IXIC")
+    # La conclusión usa las cifras de la moneda pedida (USD), no las de MXN.
+    c = datos["conclusion"]
+    assert "USD (aproximado: CETES sigue en MXN" in c and "umbral P10 > -13.5%" in c
+    assert "+16.00% anual" in c and "+17.00%" not in c
+
+
+def test_backtest_conclusion_guardada_si_faltan_campos(client_estrategia: TestClient) -> None:
+    estado = api_main.app.state.modelos
+    del estado.estrategia["metricas"]["^IXIC"]["test"]["USD"]["estrategia"]["caida_maxima"]
+    r = client_estrategia.get("/estrategia/backtest", params={"ticker": "^IXIC", "moneda": "USD"})
+    assert r.status_code == 200 and r.json()["conclusion"].startswith("^IXIC")
 
 
 def test_backtest_rejilla_en_lista_se_filtra(

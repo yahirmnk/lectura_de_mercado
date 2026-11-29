@@ -27,8 +27,8 @@ router = APIRouter(prefix="/modelo", tags=["Modelo"])
         "Sección `acciones`: validación walk-forward por alternativa y acción, alternativa "
         "elegida, test único por acción (modelo y baseline), conclusión (WALMEX.MX pierde en "
         "test) y nota de sesgo de supervivencia. Sección `kmeans_acciones`: K-Means con "
-        "acciones (k elegido, métricas por k, perfiles por instrumento y la advertencia de que "
-        "k = 6 está en el borde del rango y cambia las etiquetas)."
+        "acciones (k = 3 fijado por interpretabilidad, k = 6 óptimo por métricas, métricas "
+        "por k y perfiles por instrumento)."
     ),
     responses={503: {"description": "Metadata del modelo no disponible."}},
 )

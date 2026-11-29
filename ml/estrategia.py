@@ -630,35 +630,40 @@ def _comparar(a: float | None, b: float | None, tol: float = 1e-9) -> str:
     return "gana" if a > b else "NO gana"
 
 
-def conclusion(metadata: dict[str, Any]) -> dict[str, str]:
-    """Conclusión automática y honesta por activo (MXN, contra comprar-y-mantener)."""
-    out = {}
-    for tk, porper in metadata["metricas"].items():
-        e = metadata["eleccion"][tk]
-        partes = []
-        for per in PERIODOS:
-            m = porper[per]["MXN"]
-            est, bh = m["estrategia"], m["comprar_mantener"]
-            s_e, s_b = est["sharpe"], bh["sharpe"]
-            texto = (
-                f"{per}: estrategia {est['rendimiento_anualizado']:+.2%} anual "
-                f"(Sharpe {_fmt(s_e)}, caída {est['caida_maxima']:.1%}, "
-                f"{est['operaciones']} operaciones, "
-                f"{est['pct_meses_invertido']:.0%} de meses invertido) vs comprar-y-mantener "
-                f"{bh['rendimiento_anualizado']:+.2%} (Sharpe {_fmt(s_b)}, caída "
-                f"{bh['caida_maxima']:.1%}): "
-                f"{_comparar(est['rendimiento_anualizado'], bh['rendimiento_anualizado'])} en "
-                f"rendimiento y {_comparar(s_e, s_b)} en Sharpe"
-            )
-            if est["pct_meses_invertido"] == 1.0:
-                texto += " (la señal nunca salió del índice: es idéntica a comprar-y-mantener)"
-            partes.append(texto)
-        out[tk] = (
-            f"Horizonte {e['horizonte']}, umbral P10 > {e['umbral']:+.1%} (elegidos con "
-            "validación; el Sharpe de validación es optimista porque ahí se eligió el "
-            "umbral). MXN. " + ". ".join(partes) + "."
+def conclusion_activo(metadata: dict[str, Any], tk: str, moneda: str = "MXN") -> str:
+    """Conclusión automática y honesta de un activo en `moneda`, contra comprar-y-mantener."""
+    e = metadata["eleccion"][tk]
+    partes = []
+    for per in PERIODOS:
+        m = metadata["metricas"][tk][per][moneda]
+        est, bh = m["estrategia"], m["comprar_mantener"]
+        s_e, s_b = est["sharpe"], bh["sharpe"]
+        texto = (
+            f"{per}: estrategia {est['rendimiento_anualizado']:+.2%} anual "
+            f"(Sharpe {_fmt(s_e)}, caída {est['caida_maxima']:.1%}, "
+            f"{est['operaciones']} operaciones, "
+            f"{est['pct_meses_invertido']:.0%} de meses invertido) vs comprar-y-mantener "
+            f"{bh['rendimiento_anualizado']:+.2%} (Sharpe {_fmt(s_b)}, caída "
+            f"{bh['caida_maxima']:.1%}): "
+            f"{_comparar(est['rendimiento_anualizado'], bh['rendimiento_anualizado'])} en "
+            f"rendimiento y {_comparar(s_e, s_b)} en Sharpe"
         )
-    return out
+        if est["pct_meses_invertido"] == 1.0:
+            texto += " (la señal nunca salió del índice: es idéntica a comprar-y-mantener)"
+        partes.append(texto)
+    nota_moneda = (
+        " (aproximado: CETES sigue en MXN; el caso principal es MXN)" if moneda != "MXN" else ""
+    )
+    return (
+        f"Horizonte {e['horizonte']}, umbral P10 > {e['umbral']:+.1%} (elegidos con "
+        "validación; el Sharpe de validación es optimista porque ahí se eligió el "
+        f"umbral). {moneda}{nota_moneda}. " + ". ".join(partes) + "."
+    )
+
+
+def conclusion(metadata: dict[str, Any]) -> dict[str, str]:
+    """Conclusión automática por activo en MXN (la que se guarda en la metadata)."""
+    return {tk: conclusion_activo(metadata, tk, "MXN") for tk in metadata["metricas"]}
 
 
 def _fmt(x: float | None) -> str:

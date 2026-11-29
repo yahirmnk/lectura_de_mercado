@@ -30,7 +30,7 @@ router = APIRouter(prefix="/instrumentos", tags=["Instrumentos"])
         "acciones solo con `largo_12m`).\n"
         "- `nota_sesgo`: solo acciones, aviso de sesgo de supervivencia.\n"
         "- `version_kmeans` y `k`: de qué K-Means salen los perfiles (el que incluye "
-        "acciones, k = 6, si existe; si no, el de producción).\n\n"
+        "acciones, k = 3, si existe; si no, el de producción).\n\n"
         "Lee de la BD; si no está disponible, del CSV de perfiles."
     ),
 )

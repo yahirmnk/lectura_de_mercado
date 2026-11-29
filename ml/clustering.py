@@ -187,18 +187,25 @@ def etiquetar_clusters(centroides: pd.DataFrame) -> dict[int, str]:
     return {int(c): nombres[i] for i, c in enumerate(orden)}
 
 
-def ajustar_perfiles(obs: pd.DataFrame, k: int, semilla: int) -> dict:
+def ajustar_perfiles(
+    obs: pd.DataFrame, k: int, semilla: int, obs_ajuste: pd.DataFrame | None = None
+) -> dict:
     """Ajusta scaler + K-Means y asigna a cada instrumento su perfil de riesgo.
 
+    Si se da `obs_ajuste`, el scaler y el K-Means se ajustan solo con esas ventanas y las de
+    `obs` únicamente se clasifican con el modelo ya ajustado (no mueven los centroides).
     Perfil del instrumento = cluster más frecuente entre sus ventanas (moda). También se
     reporta el cluster de su vector promedio y la proporción de ventanas por perfil.
     """
-    escalador = StandardScaler().fit(obs[VARIABLES])
-    X = escalador.transform(obs[VARIABLES])
-    km = KMeans(n_clusters=k, n_init=20, random_state=semilla).fit(X)
+    ajuste = obs if obs_ajuste is None else obs_ajuste
+    escalador = StandardScaler().fit(ajuste[VARIABLES])
+    km = KMeans(n_clusters=k, n_init=20, random_state=semilla).fit(
+        escalador.transform(ajuste[VARIABLES])
+    )
     centroides = pd.DataFrame(escalador.inverse_transform(km.cluster_centers_), columns=VARIABLES)
     etiquetas = etiquetar_clusters(centroides)
-    obs = obs.assign(cluster=km.labels_, perfil=[etiquetas[int(c)] for c in km.labels_])
+    clusters = km.predict(escalador.transform(obs[VARIABLES]))
+    obs = obs.assign(cluster=clusters, perfil=[etiquetas[int(c)] for c in clusters])
     reparto = pd.crosstab(obs["instrumento"], obs["perfil"], normalize="index")
     orden = ETIQUETAS.get(k, sorted(reparto.columns))
     reparto = reparto.reindex(columns=[e for e in orden if e in reparto.columns])

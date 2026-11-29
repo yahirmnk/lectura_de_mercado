@@ -331,6 +331,23 @@ def test_kmeans_con_acciones(ajustes, obs_kmeans):
     assert {"inercia", "silueta", "davies_bouldin"} <= set(km["tabla_k"].columns)
     assert not km["observaciones"][VARIABLES].isna().any().any()
     assert km["comparacion_previa"]["version_previa"] == "vlargo"
+    # k fijado por interpretabilidad; el óptimo por métricas se sigue reportando.
+    assert km["k"] == ajustes.kmeans_k_acciones == 3
+    assert km["k_optimo"] in set(km["tabla_k"]["k"]) and "interpretabilidad" in km["razon"]
+    assert km["ajuste_sin_acciones"] is True
+
+
+def test_ajuste_sin_acciones_no_mueve_centroides(ajustes, obs_kmeans):
+    """Con `obs_ajuste`, las acciones se clasifican pero no cambian el K-Means."""
+    from ml import clustering
+
+    base = obs_kmeans[~obs_kmeans["instrumento"].isin(ACCIONES)]
+    solo_base = clustering.ajustar_perfiles(base, 3, ajustes.ml_seed)
+    con_acciones = clustering.ajustar_perfiles(obs_kmeans, 3, ajustes.ml_seed, base)
+    np.testing.assert_allclose(
+        solo_base["kmeans"].cluster_centers_, con_acciones["kmeans"].cluster_centers_
+    )
+    assert set(ACCIONES) <= set(con_acciones["asignacion"]["instrumento"])
 
 
 # ------------------------------------------------------------ Monte Carlo de acciones

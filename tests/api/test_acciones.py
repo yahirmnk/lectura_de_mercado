@@ -33,7 +33,7 @@ def test_catalogo_con_acciones(client_con_acciones: TestClient) -> None:
     assert r.status_code == 200
     datos = r.json()
     assert datos["version_kmeans"] == "acciones-v1-prod"
-    assert datos["k"] == 6
+    assert datos["k"] == 3
     por_clave = {i["clave"]: i for i in datos["instrumentos"]}
     assert len(por_clave) == 9
     nvda = por_clave["NVDA"]
@@ -159,12 +159,13 @@ def test_metricas_con_secciones_de_acciones(client_con_acciones: TestClient) -> 
     assert "PIERDE" in acc["conclusion"]
     assert "supervivencia" in acc["nota_sesgo"]
     km = d["kmeans_acciones"]
-    assert km["k_elegido"] == 6 and km["k_silueta_maxima"] == 3
-    assert km["en_borde_del_rango"] is True
-    assert "borde" in km["advertencia"] and "etiquetas" in km["advertencia"]
+    assert km["k_elegido"] == 3 and km["k_optimo_metricas"] == 6
+    assert km["k_fijado_por_interpretabilidad"] is True and km["k_silueta_maxima"] == 3
+    assert "interpretabilidad" in km["advertencia"] and "k = 6" in km["advertencia"]
+    assert "conservan la etiqueta" in km["advertencia"]
     assert {"silueta", "davies_bouldin", "inercia"} <= set(km["metricas_por_k"][0])
     assert any(p["instrumento"] == "NVDA" for p in km["perfiles"])
-    assert km["instrumentos_que_cambian_etiqueta"] == ["SPY"]
+    assert km["instrumentos_que_cambian_etiqueta"] == []
 
 
 def test_metricas_sin_acciones_secciones_none(client: TestClient) -> None:

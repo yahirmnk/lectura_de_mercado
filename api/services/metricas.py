@@ -111,6 +111,7 @@ def armar_metricas(metadata: dict[str, dict[str, Any]], settings: Settings) -> d
         "shap_top": ev.get("shap_top") or [],
         "acciones": armar_acciones(metadata, settings),
         "kmeans_acciones": armar_kmeans_acciones(metadata, settings),
+        "corto": armar_corto(metadata, settings),
     }
 
 
@@ -221,6 +222,8 @@ def armar_kmeans_acciones(
         return None
     por_k = km.get("metricas_por_k") or []
     k = km.get("k_elegido")
+    k_optimo = km.get("k_optimo_metricas")
+    fijado = k_optimo is not None and k is not None and int(k_optimo) != int(k)
     ks = [m["k"] for m in por_k if m.get("k") is not None]
     con_silueta = [m for m in por_k if m.get("silueta") is not None]
     k_silueta = max(con_silueta, key=lambda m: m["silueta"])["k"] if con_silueta else None
@@ -228,22 +231,45 @@ def armar_kmeans_acciones(
     previa = km.get("comparacion_version_previa") or {}
     cambian = [p["instrumento"] for p in previa.get("perfiles") or [] if p.get("cambia")]
     partes = []
-    if en_borde:
+    if fijado:
         partes.append(
-            f"k = {k} está en el borde del rango probado ({min(ks)}-{max(ks)}): podría haber "
-            "un k mejor fuera del rango."
+            f"k = {k} se fijó por interpretabilidad: tres perfiles (conservador, moderado y "
+            "agresivo) que coinciden con el perfil de riesgo que elige el usuario. Por "
+            f"métricas, el criterio combinado de Silueta y Davies-Bouldin elegía k = {k_optimo}"
+            + (
+                f", en el borde del rango probado ({min(ks)}-{max(ks)})"
+                if ks and k_optimo in (min(ks), max(ks))
+                else ""
+            )
+            + "."
         )
-    if k_silueta is not None and k_silueta != k:
-        partes.append(f"La Silueta máxima apunta a k = {k_silueta}.")
-    partes.append(
-        f"Con este K-Means cambian las etiquetas de los instrumentos existentes respecto a "
-        f"{previa.get('version_previa', 'la versión previa')} (k = "
-        f"{previa.get('k_previo', '?')}): por ejemplo, los índices y ETFs pasan de "
-        "'moderado' a 'moderado-conservador'. Debe revisarse antes de la exposición."
-    )
+        if k_silueta is not None:
+            partes.append(f"La Silueta máxima está en k = {k_silueta}.")
+    else:
+        if en_borde:
+            partes.append(
+                f"k = {k} está en el borde del rango probado ({min(ks)}-{max(ks)}): podría "
+                "haber un k mejor fuera del rango."
+            )
+        if k_silueta is not None and k_silueta != k:
+            partes.append(f"La Silueta máxima apunta a k = {k_silueta}.")
+    if cambian:
+        partes.append(
+            "Respecto a "
+            f"{previa.get('version_previa', 'la versión previa')} (k = "
+            f"{previa.get('k_previo', '?')}) cambia la etiqueta de: {', '.join(cambian)}."
+        )
+    elif previa.get("perfiles"):
+        partes.append(
+            "Los instrumentos existentes conservan la etiqueta que tenían en "
+            f"{previa.get('version_previa', 'la versión previa')}."
+        )
     return {
         "version": v_prod,
         "k_elegido": k,
+        "k_optimo_metricas": k_optimo,
+        "justificacion_optimo": km.get("justificacion_optimo"),
+        "k_fijado_por_interpretabilidad": fijado,
         "k_silueta_maxima": k_silueta,
         "en_borde_del_rango": en_borde,
         "justificacion": km.get("justificacion"),
@@ -255,4 +281,106 @@ def armar_kmeans_acciones(
         "instrumentos_que_cambian_etiqueta": cambian,
         "advertencia": " ".join(partes),
         "nota": km.get("nota"),
+    }
+
+
+def _fila_corto(m: dict[str, Any] | None) -> dict[str, Any]:
+    """Métricas compactas (pinball, cobertura, RMSE, R²) de un bloque global o por índice."""
+    m = m or {}
+    claves = ("pinball_media", "pinball_q10", "pinball_q50", "pinball_q90")
+    return {
+        **{c: m.get(c) for c in claves},
+        "cobertura_p10_p90": m.get("cobertura_p10_p90"),
+        "ancho_medio_simple": m.get("ancho_medio_simple"),
+        "rmse_log": m.get("rmse_log"),
+        "r2_log": m.get("r2_log"),
+        "n": m.get("n"),
+    }
+
+
+def conclusion_corto(etiqueta: str, h: dict[str, Any]) -> str:
+    """Lectura honesta, generada con los números, del test único de un horizonte corto."""
+    mod, base = h["test"]["modelo"]["global"], h["test"]["baseline"]["global"]
+    pm, pb = mod.get("pinball_media"), base.get("pinball_media")
+    cm, cb = mod.get("cobertura_p10_p90"), base.get("cobertura_p10_p90")
+    cv = h["validacion"]["modelo"]["global"].get("cobertura_p10_p90")
+    if pm is None or pb is None:
+        return f"{etiqueta}: sin métricas de test."
+    frases = [
+        f"{etiqueta}: el modelo "
+        + ("supera" if pm < pb else "NO supera")
+        + f" al baseline en pinball media de test ({pm:.4f} vs {pb:.4f}, {pm / pb - 1:+.1%})."
+    ]
+    if cm is not None and cb is not None:
+        texto = (
+            f"Cobertura P10-P90 en test: modelo {cm:.1%} vs baseline {cb:.1%} (nominal "
+            f"{COBERTURA_NOMINAL:.0%}"
+        )
+        if cv is not None:
+            texto += f"; en validación el modelo tuvo {cv:.1%}"
+        texto += ")."
+        if cm < COBERTURA_NOMINAL - 0.03:
+            texto += (
+                " El intervalo del modelo quedó demasiado angosto en test: cubre menos de lo "
+                "que promete."
+            )
+        frases.append(texto)
+    return " ".join(frases)
+
+
+def armar_corto(metadata: dict[str, dict[str, Any]], settings: Settings) -> dict[str, Any] | None:
+    """Sección `corto` de /modelo/metricas (None si no hay metadata del modelo corto)."""
+    v_eval, v_prod = settings.model_version_corto, settings.model_version_corto_produccion
+    ev = metadata.get(v_eval)
+    if not ev:
+        return None
+    horizontes: dict[str, Any] = {}
+    for etiqueta, h in (ev.get("horizontes") or {}).items():
+        val, test = h.get("metricas_validacion") or {}, h.get("metricas_test") or {}
+        grupos = sorted(set(test.get("modelo") or {}) - {"global"})
+        bloque = {
+            "dias": h.get("dias"),
+            "conjunto_elegido": h.get("conjunto_elegido"),
+            "n_variables": len(h.get("variables") or []),
+            "periodo_test": (h.get("periodos") or {}).get("test"),
+            "validacion": {
+                q: {"global": _fila_corto((val.get(q) or {}).get("global"))}
+                for q in ("modelo", "baseline")
+            },
+            "test": {
+                q: {g: _fila_corto((test.get(q) or {}).get(g)) for g in ["global", *grupos]}
+                for q in ("modelo", "baseline")
+            },
+            "shap_top": (h.get("shap_top") or [])[:8],
+        }
+        bloque["conclusion"] = conclusion_corto(etiqueta, bloque)
+        horizontes[etiqueta] = bloque
+    condiciones = ev.get("condiciones_actuales") or {}
+    medianas = {
+        k: v.get("p50_ixic_menos_gspc_log")
+        for k, v in condiciones.items()
+        if isinstance(v, dict) and "p50_ixic_menos_gspc_log" in v
+    }
+    nota_mediana = None
+    if medianas and all(abs(v or 0.0) < 1e-12 for v in medianas.values()):
+        nota_mediana = (
+            "Limitación: en las condiciones actuales la mediana (P50) del modelo corto es "
+            "idéntica para el S&P 500 y el Nasdaq. El modelo de P50 quedó muy regularizado "
+            "(árboles poco profundos y aprendizaje lento) y casi no distingue entre índices; "
+            "la diferencia entre ambos viene de P10 y P90. No se ajustó después de ver el test."
+        )
+    return {
+        "version_evaluada": ev.get("version", v_eval),
+        "version_produccion": (metadata.get(v_prod) or {}).get("version", v_prod),
+        "criterio_eleccion": ev.get("criterio_eleccion"),
+        "horizontes": horizontes,
+        "conclusion": " ".join(h["conclusion"] for h in horizontes.values()),
+        "p50_ixic_menos_gspc_log": medianas,
+        "nota_mediana": nota_mediana,
+        "nota_adr008": ev.get("nota_adr008"),
+        "nota_produccion": (
+            f"La API sirve {v_prod}, reentrenada con todos los datos y los mismos "
+            f"hiperparámetros; sus métricas válidas son las de {v_eval}. No se recalibró nada "
+            "con el test."
+        ),
     }

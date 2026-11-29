@@ -2,7 +2,7 @@
 tags: [experimento]
 fecha: 2026-11-29
 modelo: K-Means
-vigente: true
+vigente: false
 ---
 # EXP-007 · K-Means con acciones (`acciones-v1-prod`)
 
@@ -31,6 +31,9 @@ vigente: true
 - NVDA forma sus propios clústeres de alta volatilidad. Con k = 3, todos los índices y ETFs se quedarían en el mismo clúster que CETES ("conservador"), lo que sería engañoso. Por eso k = 6 es defendible.
 - **Cambian las etiquetas de los instrumentos existentes:** pasan de "moderado" en v2 a "moderado-conservador". **Lo debe revisar el equipo** antes de la exposición. Como alternativa, se puede fijar k = 3 o ampliar el rango de k.
 - Limitaciones: ventanas traslapadas, y el Sharpe en USD calculado con la tasa CETES en MXN.
+
+## Actualización 29 nov · reemplazado por [[ADR-009 K-Means con acciones k=3 por interpretabilidad]]
+Se fijó **k = 3** por interpretabilidad, con los centroides ajustados sin acciones. k = 6 queda documentado como el óptimo por métricas. Las etiquetas de la tabla de arriba ya no son las vigentes: ahora índices, ETFs y acciones son "moderado" y CETES "conservador".
 
 ## Artefacto
 `models/acciones-v1-prod/kmeans.joblib`, `perfiles_riesgo.csv` y `kmeans_metricas.csv`. Los de v2 no se modificaron.
