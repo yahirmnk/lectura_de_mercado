@@ -7,7 +7,7 @@ Proyecto final de *Extracción de Conocimiento en Bases de Datos* (9° cuatrimes
 - El usuario elige monto, plazo e instrumento (S&P 500, Nasdaq, ETFs, CETES / instrumentos bancarios).
 - El sistema proyecta **escenarios** de rendimiento (P10 / P50 / P90 y probabilidad de pérdida), no una cifra exacta.
 - Ámbito: Estatal (Puebla). Criterio SEAES rector: **Innovación social** (apoyo: Vanguardia).
-- Tecnología emergente: LLM (Claude) que explica los resultados en lenguaje natural.
+- Tecnología emergente: LLM (Gemini) que explica los resultados en lenguaje natural.
 - **Exposición: miércoles 2 de diciembre de 2026.** Priorizar que todo funcione de punta a punta antes de pulir.
 
 ## Memoria del proyecto (Obsidian)
@@ -30,7 +30,7 @@ La bóveda está en `vault/`. Es la memoria entre sesiones.
 | BD | PostgreSQL 16 + pgvector, `SQLAlchemy 2`, `alembic`, `psycopg` |
 | Backend | `FastAPI` + `uvicorn` + `pydantic v2` + `pydantic-settings` |
 | Frontend | `Streamlit` + `plotly` (OBLIGATORIO por rúbrica) |
-| LLM | SDK `anthropic` |
+| LLM | Gemini vía SDK `google-genai` (ver ADR-004) |
 | Calidad | `pytest`, `ruff`, `pre-commit` |
 | Despliegue | Docker Compose en AWS EC2 (Ubuntu) |
 

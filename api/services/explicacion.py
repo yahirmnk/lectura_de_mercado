@@ -1,4 +1,4 @@
-"""Explicación en lenguaje natural de un resultado: Claude (SDK anthropic) o plantilla."""
+"""Explicación en lenguaje natural de un resultado: Gemini (SDK google-genai) o plantilla."""
 
 import json
 import logging
@@ -87,48 +87,70 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings) -> str:
 
 
 def _crear_cliente(settings: Settings) -> Any:
-    """Cliente del SDK `anthropic` con tiempo de espera y reintentos acotados."""
-    import anthropic
+    """Cliente del SDK `google-genai` con tiempo de espera y reintentos acotados."""
+    from google import genai
+    from google.genai import types
 
-    return anthropic.Anthropic(
-        api_key=settings.anthropic_api_key,
-        timeout=settings.llm_timeout_s,
-        max_retries=settings.llm_max_retries,
+    return genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(
+            timeout=int(settings.llm_timeout_s * 1000),  # milisegundos
+            retry_options=types.HttpRetryOptions(attempts=1 + settings.llm_max_retries),
+        ),
     )
 
 
-def explicacion_llm(resultado: dict[str, Any], settings: Settings) -> str:
-    """Pide la explicación a Claude. Lanza excepción si falla o responde vacío."""
+def datos_para_llm(resultado: dict[str, Any], settings: Settings) -> dict[str, Any]:
+    """Solo los números de la simulación (lista blanca): nunca ids, alias ni datos personales."""
     datos = {k: resultado[k] for k in CAMPOS_PROMPT if resultado.get(k) is not None}
     datos["moneda"] = _moneda(resultado, settings)
+    return datos
+
+
+def explicacion_llm(
+    resultado: dict[str, Any], settings: Settings, modelo: str | None = None
+) -> str:
+    """Pide la explicación a Gemini. Lanza excepción si falla o responde vacío."""
+    from google.genai import types
+
     cliente = _crear_cliente(settings)
-    respuesta = cliente.messages.create(
-        model=settings.llm_model,
-        max_tokens=settings.llm_max_tokens,
-        system=SYSTEM_PROMPT,
-        messages=[
-            {
-                "role": "user",
-                "content": "Explica este resultado de simulación:\n"
-                + json.dumps(datos, ensure_ascii=False, indent=2),
-            }
-        ],
+    respuesta = cliente.models.generate_content(
+        model=modelo or settings.gemini_model,
+        contents="Explica este resultado de simulación:\n"
+        + json.dumps(datos_para_llm(resultado, settings), ensure_ascii=False, indent=2),
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            max_output_tokens=settings.llm_max_tokens,
+            # Razonamiento bajo: respuesta rápida sin gastar tokens de salida en pensar.
+            # (gemini-3.8-flash no acepta MINIMAL; responde 400 INVALID_ARGUMENT).
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+        ),
     )
-    texto = "".join(
-        getattr(b, "text", "") for b in respuesta.content if getattr(b, "type", "") == "text"
-    ).strip()
+    texto = (getattr(respuesta, "text", None) or "").strip()
     if not texto:
         raise ValueError("El LLM devolvió una respuesta vacía.")
+    candidatos = getattr(respuesta, "candidates", None) or []
+    fin = str(getattr(candidatos[0], "finish_reason", "") if candidatos else "")
+    if "MAX_TOKENS" in fin:
+        # Texto cortado a la mitad: mejor el respaldo o la plantilla que media explicación.
+        raise ValueError("Respuesta truncada por el límite de tokens.")
     if AVISO not in texto:
         texto = f"{texto}\n\n{AVISO}"
     return texto
 
 
 def explicar(resultado: dict[str, Any], settings: Settings) -> tuple[str, str, str | None]:
-    """(texto, fuente, modelo_llm). Usa Claude si hay llave; si no o si falla, la plantilla."""
-    if settings.anthropic_api_key:
-        try:
-            return explicacion_llm(resultado, settings), "llm", settings.llm_model
-        except Exception as exc:  # noqa: BLE001 - cualquier fallo cae a la plantilla
-            log.warning("Fallo la llamada al LLM, se usa plantilla: %s", type(exc).__name__)
+    """(texto, fuente, modelo_llm).
+
+    Usa Gemini si hay llave: primero el modelo principal y luego los de respaldo. Si no hay
+    llave o todos fallan (límite, red, error o respuesta vacía), devuelve la plantilla.
+    """
+    if settings.gemini_api_key:
+        modelos = [settings.gemini_model, *settings.gemini_modelos_respaldo]
+        for modelo in dict.fromkeys(modelos):  # sin duplicados, en orden
+            try:
+                return explicacion_llm(resultado, settings, modelo), "llm", modelo
+            except Exception as exc:  # noqa: BLE001 - límite, red o error: siguiente opción
+                log.warning("Falló Gemini (%s): %s", modelo, type(exc).__name__)
+        log.warning("Ningún modelo de Gemini respondió; se usa la plantilla.")
     return explicacion_plantilla(resultado, settings), "plantilla", None

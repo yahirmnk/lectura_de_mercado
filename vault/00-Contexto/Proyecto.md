@@ -24,7 +24,7 @@ ProyectaIA analiza el comportamiento histórico de instrumentos como el S&P 500,
 | Enfoque de modelado | Supervisado (LightGBM cuantílico) + complemento no supervisado (K-Means) |
 | Almacenamiento DW | Híbrido (S3 + PostgreSQL) |
 | Criterio SEAES rector | Innovación social (apoyo: Vanguardia) |
-| Tecnología emergente | LLM (Claude) que explica resultados en lenguaje natural |
+| Tecnología emergente | LLM (Gemini) que explica resultados en lenguaje natural |
 
 ## Enlaces
 - [[Plan]] · [[Rubrica]]

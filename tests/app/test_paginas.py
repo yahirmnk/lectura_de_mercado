@@ -61,9 +61,20 @@ def test_asistente_explica_la_ultima_simulacion(api_falsa) -> None:  # noqa: ANN
     at.run()
     assert not at.exception
     assert ("POST", "/explicacion") in api_falsa.llamadas
-    assert "Explicación automática" in _html(at)
+    assert "Explicación automática (plantilla)" in _html(at)
     texto = at.chat_message[0].markdown[0].value
     assert r"\$10,000" in texto  # '$' escapado para que no se lea como LaTeX
+
+
+def test_asistente_muestra_insignia_de_gemini(api_falsa) -> None:  # noqa: ANN001
+    api_falsa.fuente_explicacion, api_falsa.modelo_llm = "llm", "gemini-3.8-flash"
+    at = _abrir("pages/2_Simulador.py")
+    at.switch_page("pages/4_Asistente_IA.py")
+    at.run()
+    assert not at.exception
+    html = _html(at)
+    assert "Generado con IA (Gemini)" in html
+    assert "Explicación automática (plantilla)" not in html
 
 
 def test_comparador_filtra_por_perfil(api_falsa) -> None:  # noqa: ANN001

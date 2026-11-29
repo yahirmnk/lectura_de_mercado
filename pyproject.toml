@@ -33,7 +33,7 @@ dependencies = [
     "streamlit>=1.48",
     "plotly>=5.24",
     # LLM
-    "anthropic>=0.40",
+    "google-genai>=3.6.1",
 ]
 
 [dependency-groups]

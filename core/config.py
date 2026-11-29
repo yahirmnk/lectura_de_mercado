@@ -112,11 +112,18 @@ class Settings(BaseSettings):
     # Distribución de los años 2 en adelante: "baseline" (incondicional) o "modelo".
     mc_following_years: str = "baseline"
 
-    anthropic_api_key: str = ""
-    llm_model: str = "claude-haiku-5-5"
-    llm_max_tokens: int = 700
-    llm_timeout_s: float = 20.0
-    llm_max_retries: int = 1
+    # --- LLM (Gemini, SDK google-genai; ver ADR-004) ---
+    gemini_api_key: str = ""
+    # Flash estable del nivel gratuito según la documentación oficial (nov 2026).
+    gemini_model: str = "gemini-3.8-flash"
+    # Si el principal falla (saturación 503/504, permiso 403), se prueba el respaldo y
+    # después la plantilla. gemini-3.6-flash: Flash estable de la generación anterior.
+    gemini_modelos_respaldo: list[str] = ["gemini-3.6-flash"]
+    # Incluye los tokens de razonamiento del modelo; con 1024 la respuesta salía cortada.
+    llm_max_tokens: int = 2048
+    # Por modelo. Peor caso ≈ timeout × modelos; debe quedar bajo el timeout de la app (30 s).
+    llm_timeout_s: float = 12.0
+    llm_max_retries: int = 0
 
     api_url: str = "http://localhost:8000"
     # --- API ---

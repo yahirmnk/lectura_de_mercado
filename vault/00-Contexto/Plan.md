@@ -30,7 +30,7 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 - [x] Tema futurista aplicado en todas las páginas
 
 ## Martes 1 dic · Nube y ensayo
-- [ ] Asistente LLM funcionando
+- [x] Asistente LLM funcionando (Gemini, con plantilla de respaldo)
 - [ ] Despliegue en EC2 con Elastic IP
 - [ ] README, diagrama, manual técnico
 - [ ] Revisión con `rubric-reviewer`

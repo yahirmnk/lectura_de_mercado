@@ -269,8 +269,8 @@ class APIFalsa:
         if ruta == "/explicacion":
             return {
                 "texto": "Si inviertes $10,000 USD… Herramienta educativa.",
-                "fuente": "plantilla",
-                "modelo_llm": None,
+                "fuente": getattr(self, "fuente_explicacion", "plantilla"),
+                "modelo_llm": getattr(self, "modelo_llm", None),
                 "simulacion_id": kwargs["json"]["simulacion_id"],
                 "aviso": AVISO,
             }

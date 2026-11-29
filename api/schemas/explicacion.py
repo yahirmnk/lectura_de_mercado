@@ -65,7 +65,7 @@ class ExplicacionOut(BaseModel):
 
     texto: str = Field(..., description="Explicación para personas no expertas.")
     fuente: Literal["llm", "plantilla"] = Field(
-        ..., description="`llm` si la generó Claude; `plantilla` si no hay llave o falló."
+        ..., description="`llm` si la generó Gemini; `plantilla` si no hay llave o falló."
     )
     modelo_llm: str | None = Field(None, description="Modelo de lenguaje usado (si aplica).")
     simulacion_id: uuid.UUID | None = None

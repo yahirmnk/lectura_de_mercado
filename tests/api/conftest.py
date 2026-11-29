@@ -134,7 +134,7 @@ def settings_api(tmp_path: Path) -> Settings:
         _env_file=None,
         models_dir=str(tmp_path / "models"),
         data_dir=str(tmp_path / "data"),
-        anthropic_api_key="",
+        gemini_api_key="",
         mc_n_sims=2000,
     )
     escribir_perfiles(Path(s.models_dir) / s.model_version_produccion)

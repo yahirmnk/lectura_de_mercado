@@ -319,8 +319,15 @@ def simular(
         cuantiles_siguientes_simple={k: math.expm1(v) for k, v in q_sig.items()},
         supuestos=(
             "Año 1: cuantiles del modelo con las condiciones actuales del índice; años "
-            f"siguientes: {settings.mc_following_years}. Split-normal en log-rendimiento, "
-            "años i.i.d.; rendimiento de precio en USD sin dividendos ni comisiones."
+            f"siguientes: {settings.mc_following_years} (cuantiles históricos). "
+            "Split-normal en log-rendimiento, años i.i.d.; rendimiento de precio en USD sin "
+            "dividendos ni comisiones. Por qué el escenario central sube más el primer año: "
+            "(1) el año 1 usa la predicción del modelo para las condiciones actuales, que hoy "
+            "es algo más optimista que el histórico; y (2) sobre todo, los rendimientos "
+            "anuales tienen caídas fuertes ocasionales (asimetría negativa): un solo año "
+            "típico sube alrededor de 9-11 %, pero al encadenar varios años el escenario "
+            "central se acerca al crecimiento promedio compuesto, de alrededor de 6-7 % anual, "
+            "porque tarde o temprano alguno de esos años trae una caída."
         ),
         nota_moneda=nota_moneda(instrumento, settings),
         version_modelo=contexto.version,

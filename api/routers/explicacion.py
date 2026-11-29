@@ -22,8 +22,8 @@ router = APIRouter(prefix="/explicacion", tags=["Explicación (LLM)"])
     summary="Explicar un resultado en lenguaje natural",
     description=(
         "Genera una explicación sencilla de los escenarios P10/P50/P90, la probabilidad de "
-        "pérdida y la nota de moneda de una simulación. Si hay `ANTHROPIC_API_KEY`, la "
-        "redacta Claude (sin recomendaciones de compra o venta); si no hay llave o la llamada "
+        "pérdida y la nota de moneda de una simulación. Si hay `GEMINI_API_KEY`, la "
+        "redacta Gemini (sin recomendaciones de compra o venta); si no hay llave o la llamada "
         "falla, devuelve una explicación de plantilla con los mismos números. El campo "
         "`fuente` indica cuál se usó."
     ),

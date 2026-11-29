@@ -127,10 +127,10 @@ seccion("Explicación")
 with st.spinner("Redactando la explicación…"):
     explicacion = cargar(api.explicar, str(sim["id"]))
 if explicacion.get("fuente") == "llm":
-    origen = insignia(f"✦ Generada por IA · {explicacion.get('modelo_llm') or 'LLM'}", "acento")
+    origen = insignia("✦ Generado con IA (Gemini)", "acento")
     pie = "Texto redactado por un modelo de lenguaje a partir de los números de la simulación."
 else:
-    origen = insignia("Explicación automática", "aviso")
+    origen = insignia("Explicación automática (plantilla)", "aviso")
     pie = (
         "Explicación automática generada con una plantilla a partir de los números de la "
         "simulación (el modelo de lenguaje no está disponible en este momento)."

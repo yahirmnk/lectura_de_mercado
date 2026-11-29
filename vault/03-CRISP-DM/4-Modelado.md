@@ -52,6 +52,11 @@ Cuantiles históricos expansivos (P10, P50 y P90) de `target_ret_12m` por índic
   - Años 2 en adelante con los cuantiles históricos incondicionales (baseline).
   - Cada año usa una distribución *split-normal* en log-rendimiento que reproduce P10, P50 y P90. Los años se componen como independientes (i.i.d.).
   - Un tramo fraccionario escala la mediana por *f* y la dispersión por √*f*.
+- **Por qué el P50 sube más el primer año (≈ +11 %) que los siguientes (≈ 6 % anual):** no es un error. Se comprobó el 2026-11-28 con 10 000 USD en SPY a 5 años.
+  - El año 1 usa el modelo, que hoy es algo más optimista que el histórico: mediana de +11.4 % contra +9.6 % del baseline.
+  - Esa diferencia explica poco. Simulando los 5 años solo con el baseline, el P50 queda casi igual: 13 872 contra 13 943.
+  - La causa principal es la **asimetría negativa** de los rendimientos anuales: hay caídas fuertes ocasionales. La mediana de un año aislado es de alrededor de +9-11 %. Al encadenar años, el escenario central converge al crecimiento compuesto promedio, de alrededor de 6-7 % anual, que coincide con el crecimiento histórico del precio del S&P 500 sin dividendos.
+  - La explicación quedó en el texto de "Supuestos del cálculo" que devuelve la API.
 - **CETES 28:** se reinvierte la tasa vigente, sin riesgo de mercado. También se reporta el valor real descontando la inflación.
 - **Salida:** P10, P50 y P90 del valor final, la probabilidad de pérdida y las trayectorias para graficar.
 - **Supuestos:** precios en USD sin dividendos (subestima alrededor de 1.5 % al año), sin tipo de cambio, comisiones ni ISR. QQQ se aproxima con el Nasdaq Composite.
