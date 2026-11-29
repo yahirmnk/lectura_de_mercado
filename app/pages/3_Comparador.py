@@ -1,0 +1,156 @@
+"""Comparador: varios instrumentos lado a lado y mapa riesgo-rendimiento (K-Means)."""
+
+import streamlit as st
+
+from app.components import api
+from app.components.formato import (
+    PERFILES,
+    dinero,
+    filtrar_instrumentos,
+    pct,
+    pct_flecha,
+    plazo_texto,
+    resumen_simulaciones,
+)
+from app.components.graficas import composicion_perfiles, mapa_riesgo, rango_escenarios
+from app.components.pagina import cargar, iniciar
+from app.components.theme import aviso, kpi, nota, seccion
+
+TIPOS = {"indice": "Índice", "etf": "ETF", "bancario": "Bancario"}
+PREDETERMINADOS = ["SPY", "QQQ", "CETES28"]
+
+iniciar("Comparador · mismos monto y plazo, distintos instrumentos")
+catalogo = cargar(api.instrumentos)
+por_clave = {i["clave"]: i for i in catalogo}
+
+# --- Filtros ---
+with st.sidebar:
+    st.markdown('<div class="pa-section">// Filtros · Comparador</div>', unsafe_allow_html=True)
+    perfiles = st.multiselect(
+        "Perfil de riesgo (K-Means)",
+        PERFILES,
+        default=[],
+        format_func=str.capitalize,
+        placeholder="Todos los perfiles",
+    )
+    tipos = st.multiselect(
+        "Tipo de instrumento",
+        list(TIPOS),
+        default=[],
+        format_func=TIPOS.get,
+        placeholder="Todos los tipos",
+    )
+    orden = st.radio(
+        "Ordenar resultados por",
+        ["Central (P50)", "Probabilidad de pérdida", "Pesimista (P10)"],
+        index=0,
+    )
+
+disponibles = filtrar_instrumentos(catalogo, perfiles, tipos)
+if not disponibles:
+    nota("Ningún instrumento cumple los filtros elegidos. Quita alguno para continuar.", "aviso")
+    aviso()
+    st.stop()
+claves_disp = [i["clave"] for i in disponibles]
+
+estado = st.session_state.setdefault(
+    "comparador", {"monto": 10_000.0, "plazo": 5.0, "instrumentos": PREDETERMINADOS}
+)
+with st.form("form_comparador", border=False):
+    f1, f2, f3, f4 = st.columns([2.6, 1.2, 1.5, 0.9], vertical_alignment="bottom")
+    with f1:
+        elegidos = st.multiselect(
+            "Instrumentos a comparar",
+            claves_disp,
+            default=[c for c in estado["instrumentos"] if c in claves_disp] or claves_disp[:3],
+            format_func=lambda c: f"{c} · {por_clave[c].get('nombre', '')}",
+            max_selections=6,
+        )
+    with f2:
+        monto = st.number_input(
+            "Monto", 100.0, 100_000_000.0, float(estado["monto"]), 1_000.0, format="%.0f"
+        )
+    with f3:
+        plazo = st.slider("Plazo (años)", 1.0, 30.0, float(estado["plazo"]), 0.5, format="%.1f")
+    with f4:
+        enviado = st.form_submit_button("▶ Comparar", width="stretch")
+if enviado:
+    estado.update(monto=monto, plazo=plazo, instrumentos=elegidos)
+
+seleccion = [c for c in estado["instrumentos"] if c in claves_disp]
+if not seleccion:
+    nota("Elige al menos un instrumento y presiona «Comparar».", "info")
+else:
+    with st.spinner("Simulando escenarios de cada instrumento…"):
+        sims = [
+            cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], c) for c in seleccion
+        ]
+    llave = {
+        "Central (P50)": lambda s: -(s.get("rendimiento_total") or {}).get("p50", 0),
+        "Probabilidad de pérdida": lambda s: s["prob_perdida"],
+        "Pesimista (P10)": lambda s: -(s.get("rendimiento_total") or {}).get("p10", 0),
+    }[orden]
+    sims = sorted(sims, key=llave)
+
+    seccion(f"Lado a lado · monto {estado['monto']:,.0f} · {plazo_texto(float(estado['plazo']))}")
+    columnas = st.columns(len(sims))
+    for col, s in zip(columnas, sims, strict=True):
+        moneda = por_clave.get(s["instrumento"], {}).get("moneda", "USD")
+        rt50 = (s.get("rendimiento_total") or {}).get("p50")
+        perfil = por_clave.get(s["instrumento"], {}).get("perfil_riesgo") or "—"
+        with col:
+            kpi(
+                f"{s['instrumento']} · {perfil}",
+                dinero(s["p50"], moneda),
+                f"{pct_flecha(rt50)} central · prob. pérdida {pct(s['prob_perdida'], 0)}",
+                (rt50 or 0) >= 0,
+            )
+
+    st.write("")
+    st.plotly_chart(rango_escenarios(sims), width="stretch")
+
+    tabla = resumen_simulaciones(sims)
+    for c in ("P10", "P50", "P90"):
+        tabla[c] = [dinero(v, m) for v, m in zip(tabla[c], tabla["Moneda"], strict=True)]
+    for c in ("Rend. P10", "Rend. P50", "Rend. P90", "Anual P50"):
+        tabla[c] = [pct_flecha(v) for v in tabla[c]]
+    tabla["Prob. pérdida"] = [pct(v, 0) for v in tabla["Prob. pérdida"]]
+    st.dataframe(tabla, hide_index=True, width="stretch")
+    if len({por_clave.get(c, {}).get("moneda") for c in seleccion}) > 1:
+        nota(
+            "Mezclas instrumentos en dólares (USD) y en pesos (MXN): compáralos por el "
+            "rendimiento en porcentaje, no por el valor final. Los índices y ETFs no incluyen "
+            "dividendos ni el efecto del tipo de cambio.",
+            "aviso",
+        )
+
+# --- Mapa riesgo-rendimiento ---
+seccion("Mapa riesgo-rendimiento · perfiles por K-Means")
+izq, der = st.columns([1.6, 1])
+with izq:
+    st.plotly_chart(mapa_riesgo(disponibles), width="stretch")
+with der:
+    try:
+        km = (api.metricas_modelo().get("kmeans")) or {}
+    except api.ErrorAPI:
+        km = {}
+    if km:
+        nota(
+            f"Se agruparon ventanas móviles de 3 años de cada instrumento con K-Means "
+            f"(k = {km.get('k_elegido')}) usando rendimiento, volatilidad, caída máxima y "
+            f"Sharpe. {km.get('justificacion') or ''}",
+            "info",
+            "¿Cómo se obtiene el perfil?",
+        )
+        st.plotly_chart(
+            composicion_perfiles(km.get("asignacion") or [], claves_disp), width="stretch"
+        )
+    else:
+        nota("Las métricas del agrupamiento no están disponibles en este momento.", "aviso")
+nota(
+    "Cada punto es un instrumento: más a la derecha = más volátil (más riesgo); más arriba = "
+    "más rendimiento histórico. El color y la forma indican el perfil: ● conservador, "
+    "◆ moderado, ▲ agresivo. Rendimientos pasados no garantizan rendimientos futuros.",
+    "info",
+)
+aviso()

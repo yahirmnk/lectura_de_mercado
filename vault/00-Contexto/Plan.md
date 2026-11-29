@@ -26,8 +26,8 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 ## Lunes 30 nov · API e interfaz
 - [x] Modelos SQLAlchemy + migración Alembic
 - [x] Endpoints: /salud, /instrumentos, /simulaciones, /explicacion, /modelo/metricas
-- [ ] Streamlit: Inicio, Simulador, Comparador, Asistente IA, Modelo
-- [ ] Tema futurista aplicado en todas las páginas
+- [x] Streamlit: Inicio, Simulador, Comparador, Asistente IA, Modelo
+- [x] Tema futurista aplicado en todas las páginas
 
 ## Martes 1 dic · Nube y ensayo
 - [ ] Asistente LLM funcionando

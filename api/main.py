@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routers import explicacion, instrumentos, modelo, salud, simulaciones
+from api.routers import explicacion, instrumentos, mercado, modelo, salud, simulaciones
 from api.schemas.comun import AVISO
 from api.services.estado import cargar_estado
 from core.config import Settings, get_settings
@@ -31,6 +31,7 @@ TAGS = [
     {"name": "Simulaciones", "description": "Escenarios de Monte Carlo y su historial."},
     {"name": "Explicación (LLM)", "description": "Texto en lenguaje natural del resultado."},
     {"name": "Modelo", "description": "Métricas de evaluación del modelo vigente."},
+    {"name": "Mercado", "description": "Indicadores de México, cierres e historia (Inicio)."},
 ]
 
 
@@ -74,7 +75,7 @@ def crear_app() -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
-    for r in (salud, instrumentos, simulaciones, explicacion, modelo):
+    for r in (salud, instrumentos, simulaciones, explicacion, modelo, mercado):
         aplicacion.include_router(r.router)
     return aplicacion
 

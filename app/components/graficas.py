@@ -1,0 +1,440 @@
+"""Figuras Plotly de ProyectaIA (paleta del tema, fondo transparente, `plotly_dark`)."""
+
+from typing import Any
+
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+from app.components.formato import COBERTURA_NOMINAL, curva_inflacion, trayectorias_df
+from app.components.theme import COLORES, estilo_figura
+
+COLOR_PERFIL = {
+    "conservador": COLORES["acento"],
+    "moderado": COLORES["aviso"],
+    "agresivo": COLORES["baja"],
+}
+# Forma distinta por perfil: el color no es la única señal.
+SIMBOLO_PERFIL = {"conservador": "circle", "moderado": "diamond", "agresivo": "triangle-up"}
+COLOR_MODELO = COLORES["sube"]
+COLOR_BASELINE = COLORES["tenue"]
+
+
+def _rgba(hex_color: str, alfa: float) -> str:
+    """'#22D3EE' → 'rgba(34,211,238,alfa)'."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alfa})"
+
+
+def abanico(
+    sim: dict[str, Any],
+    inflacion_anual: float | None = None,
+    comparacion: dict[str, Any] | None = None,
+    mostrar_muestras: bool = False,
+    moneda: str = "USD",
+) -> go.Figure:
+    """Abanico P10–P90 en el tiempo con la mediana, el monto, la inflación y CETES."""
+    df = trayectorias_df(sim)
+    fig = go.Figure()
+    if mostrar_muestras:
+        for i, tray in enumerate((sim.get("trayectorias") or {}).get("muestras", [])[:30]):
+            fig.add_trace(
+                go.Scatter(
+                    x=df["t"],
+                    y=tray,
+                    mode="lines",
+                    line=dict(color=_rgba(COLORES["acento"], 0.12), width=1),
+                    hoverinfo="skip",
+                    showlegend=i == 0,
+                    name="Trayectorias simuladas",
+                    legendgroup="muestras",
+                )
+            )
+    fig.add_trace(
+        go.Scatter(x=df["t"], y=df["p90"], line=dict(width=0), hoverinfo="skip", showlegend=False)
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["t"],
+            y=df["p10"],
+            fill="tonexty",
+            fillcolor=_rgba(COLORES["acento"], 0.16),
+            line=dict(width=0),
+            name="Rango P10–P90 (8 de cada 10 escenarios)",
+            hoverinfo="skip",
+        )
+    )
+    for col, nombre, color, guion in (
+        ("p90", "▲ Optimista (P90)", COLORES["sube"], "dot"),
+        ("p10", "▼ Pesimista (P10)", COLORES["baja"], "dot"),
+    ):
+        fig.add_trace(
+            go.Scatter(
+                x=df["t"],
+                y=df[col],
+                mode="lines+markers",
+                line=dict(color=color, width=1.4, dash=guion),
+                marker=dict(size=5),
+                name=nombre,
+                hovertemplate="%{y:$,.0f}",
+            )
+        )
+    fig.add_trace(
+        go.Scatter(
+            x=df["t"],
+            y=df["p50"],
+            mode="lines+markers",
+            line=dict(color=COLORES["texto"], width=3),
+            marker=dict(size=7),
+            name="● Central (P50)",
+            hovertemplate="%{y:$,.0f}",
+        )
+    )
+    curva = curva_inflacion(float(sim["monto"]), inflacion_anual, list(df["t"]))
+    if curva is not None:
+        fig.add_trace(
+            go.Scatter(
+                x=df["t"],
+                y=curva,
+                mode="lines",
+                line=dict(color=COLORES["aviso"], dash="dash", width=2),
+                name="Inflación México (mismo poder de compra)",
+                hovertemplate="%{y:$,.0f}",
+            )
+        )
+    if comparacion is not None:
+        dc = trayectorias_df(comparacion)
+        fig.add_trace(
+            go.Scatter(
+                x=dc["t"],
+                y=dc["p50"],
+                mode="lines+markers",
+                line=dict(color=COLORES["acento"], dash="longdash", width=2),
+                marker=dict(symbol="square", size=6),
+                name="CETES 28 (mismo monto, MXN)",
+                hovertemplate="%{y:$,.0f}",
+            )
+        )
+    fig.add_hline(
+        y=float(sim["monto"]),
+        line=dict(color=COLORES["tenue"], dash="dot"),
+        annotation_text="Monto inicial",
+        annotation_font_color=COLORES["tenue"],
+    )
+    fig.update_xaxes(title="Años", dtick=1 if len(df) <= 12 else None)
+    fig.update_yaxes(title=f"Valor ({moneda})", tickprefix="$", tickformat=",.0f")
+    return estilo_figura(fig, 470)
+
+
+def rango_escenarios(simulaciones: list[dict[str, Any]]) -> go.Figure:
+    """Rendimiento total P10 / P50 / P90 por instrumento (barras de rango)."""
+    fig = go.Figure()
+    nombres = [s["instrumento"] for s in simulaciones]
+    rt = [s.get("rendimiento_total") or {} for s in simulaciones]
+    p10 = [r.get("p10", 0) * 100 for r in rt]
+    p50 = [r.get("p50", 0) * 100 for r in rt]
+    p90 = [r.get("p90", 0) * 100 for r in rt]
+    fig.add_trace(
+        go.Bar(
+            y=nombres,
+            x=[b - a for a, b in zip(p10, p90, strict=True)],
+            base=p10,
+            orientation="h",
+            marker=dict(color=_rgba(COLORES["acento"], 0.25), line=dict(color=COLORES["acento"])),
+            name="Rango P10–P90",
+            hovertemplate="P10 %{base:.1f}% → P90 %{x:.1f} pts<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            y=nombres,
+            x=p50,
+            mode="markers+text",
+            marker=dict(color=COLORES["texto"], size=12, symbol="line-ns-open", line_width=3),
+            text=[f"{v:+.1f}%" for v in p50],
+            textposition="top center",
+            name="Central (P50)",
+            hovertemplate="P50 %{x:.1f}%<extra></extra>",
+        )
+    )
+    fig.add_vline(x=0, line=dict(color=COLORES["tenue"], dash="dot"))
+    fig.update_xaxes(title="Rendimiento total al final del plazo (%)", ticksuffix="%")
+    fig.update_layout(hovermode="closest")
+    return estilo_figura(fig, max(260, 70 * len(nombres) + 120))
+
+
+def mapa_riesgo(instrumentos: list[dict[str, Any]]) -> go.Figure:
+    """Volatilidad vs rendimiento anual histórico, color y forma por perfil (K-Means)."""
+    fig = go.Figure()
+    df = pd.DataFrame(instrumentos)
+    if df.empty:
+        return estilo_figura(fig, 440)
+    df["perfil_riesgo"] = df["perfil_riesgo"].fillna("sin perfil")
+    for perfil, grupo in df.groupby("perfil_riesgo", sort=False):
+        fig.add_trace(
+            go.Scatter(
+                x=grupo["volatilidad_anual"] * 100,
+                y=grupo["rendimiento_anual"] * 100,
+                mode="markers+text",
+                text=grupo["clave"],
+                textposition="top center",
+                marker=dict(
+                    size=16,
+                    color=COLOR_PERFIL.get(perfil, COLORES["tenue"]),
+                    symbol=SIMBOLO_PERFIL.get(perfil, "x"),
+                    line=dict(color=COLORES["fondo"], width=1.5),
+                ),
+                name=f"Perfil {perfil}",
+                customdata=grupo[["sharpe", "drawdown_maximo", "nombre"]].fillna(0).values,
+                hovertemplate=(
+                    "<b>%{text}</b> · %{customdata[2]}<br>Volatilidad %{x:.1f}%<br>"
+                    "Rendimiento %{y:.1f}%<br>Sharpe %{customdata[0]:.2f}<br>"
+                    "Caída máx. %{customdata[1]:.1%}<extra></extra>"
+                ),
+            )
+        )
+    x = df["volatilidad_anual"].dropna() * 100
+    y = df["rendimiento_anual"].dropna() * 100
+    if not x.empty and not y.empty:
+        fig.update_xaxes(range=[min(-2.0, x.min() - 2), x.max() + 3])
+        fig.update_yaxes(range=[y.min() - 1.5, y.max() + 1.5])
+    fig.update_xaxes(title="Riesgo: volatilidad anual (%)", ticksuffix="%")
+    fig.update_yaxes(title="Rendimiento anual histórico (%)", ticksuffix="%")
+    fig.update_layout(hovermode="closest")
+    return estilo_figura(fig, 440)
+
+
+def composicion_perfiles(asignacion: list[dict[str, Any]], claves: list[str]) -> go.Figure:
+    """Fracción de ventanas de 3 años en cada perfil, por instrumento (barras apiladas)."""
+    df = pd.DataFrame(asignacion)
+    fig = go.Figure()
+    if df.empty or "instrumento" not in df:
+        return estilo_figura(fig, 300)
+    df = df[df["instrumento"].isin(claves)]
+    patrones = {"conservador": "", "moderado": "/", "agresivo": "x"}
+    for perfil in ("conservador", "moderado", "agresivo"):
+        col = f"prop_{perfil}"
+        if col not in df:
+            continue
+        fig.add_trace(
+            go.Bar(
+                y=df["instrumento"],
+                x=df[col] * 100,
+                orientation="h",
+                name=perfil.capitalize(),
+                marker=dict(color=COLOR_PERFIL[perfil], pattern_shape=patrones[perfil]),
+                hovertemplate="%{y}: %{x:.0f}% de las ventanas<extra>" + perfil + "</extra>",
+            )
+        )
+    fig.update_xaxes(title="% de ventanas de 3 años", ticksuffix="%", range=[0, 100])
+    fig = estilo_figura(fig, max(260, 50 * len(df) + 140))
+    fig.update_layout(
+        barmode="stack",
+        hovermode="closest",
+        margin=dict(t=60),
+        legend=dict(y=1.02, yanchor="bottom", x=0, traceorder="normal"),
+    )
+    return fig
+
+
+def poder_compra(df: pd.DataFrame, monto: float) -> go.Figure:
+    """Poder de compra del ahorro sin rendimiento vs reinvertido en CETES (en pesos de hoy)."""
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=df["fecha"],
+            y=df["colchon_real"],
+            mode="lines",
+            line=dict(color=COLORES["baja"], width=2.5),
+            name="▼ Guardado sin rendimiento",
+            hovertemplate="%{y:$,.0f}",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=df["fecha"],
+            y=df["cetes_real"],
+            mode="lines",
+            line=dict(color=COLORES["sube"], width=2.5, dash="dash"),
+            name="▲ Reinvertido en CETES 28",
+            hovertemplate="%{y:$,.0f}",
+        )
+    )
+    fig.add_hline(
+        y=monto,
+        line=dict(color=COLORES["tenue"], dash="dot"),
+        annotation_text="Poder de compra inicial",
+        annotation_font_color=COLORES["tenue"],
+    )
+    fig.update_yaxes(title="Poder de compra (pesos del inicio)", tickprefix="$", tickformat=",.0f")
+    return estilo_figura(fig, 400)
+
+
+def inflacion_vs_cetes(historia: list[dict[str, Any]]) -> go.Figure:
+    """Inflación anual vs tasa de CETES 28 (mensual)."""
+    df = pd.DataFrame(historia)
+    fig = go.Figure()
+    if df.empty:
+        return estilo_figura(fig, 360)
+    df["fecha"] = pd.to_datetime(df["fecha"])
+    if "inflacion_anual" in df:
+        fig.add_trace(
+            go.Scatter(
+                x=df["fecha"],
+                y=df["inflacion_anual"] * 100,
+                mode="lines",
+                line=dict(color=COLORES["aviso"], width=2.2),
+                name="Inflación anual (INPC)",
+                hovertemplate="%{y:.2f}%",
+                connectgaps=True,
+            )
+        )
+    if "cetes28" in df:
+        fig.add_trace(
+            go.Scatter(
+                x=df["fecha"],
+                y=df["cetes28"],
+                mode="lines",
+                line=dict(color=COLORES["acento"], width=2.2, dash="dash"),
+                name="CETES 28 (% anual)",
+                hovertemplate="%{y:.2f}%",
+                connectgaps=True,
+            )
+        )
+    fig.update_yaxes(title="% anual", ticksuffix="%")
+    return estilo_figura(fig, 360)
+
+
+def barras_modelo_baseline(
+    mod: dict[str, Any], base: dict[str, Any], claves: dict[str, str], titulo_y: str
+) -> go.Figure:
+    """Barras agrupadas modelo vs baseline para un conjunto de métricas."""
+    fig = go.Figure()
+    etiquetas = list(claves.values())
+    for nombre, datos, color, patron in (
+        ("Modelo (LightGBM)", mod, COLOR_MODELO, ""),
+        ("Baseline (histórico)", base, COLOR_BASELINE, "/"),
+    ):
+        valores = [datos.get(k) for k in claves]
+        fig.add_trace(
+            go.Bar(
+                x=etiquetas,
+                y=valores,
+                name=nombre,
+                marker=dict(color=color, pattern_shape=patron),
+                text=[f"{v:.4f}" if v is not None else "—" for v in valores],
+                textposition="outside",
+            )
+        )
+    fig.update_layout(barmode="group", hovermode="closest")
+    fig.update_yaxes(title=titulo_y)
+    return estilo_figura(fig, 360)
+
+
+def cobertura(mod: dict[str, Any], base: dict[str, Any]) -> go.Figure:
+    """Cobertura real del intervalo P10–P90 vs el 80 % nominal."""
+    fig = go.Figure()
+    nombres = ["Modelo (LightGBM)", "Baseline (histórico)"]
+    valores = [mod.get("cobertura_p10_p90"), base.get("cobertura_p10_p90")]
+    fig.add_trace(
+        go.Bar(
+            x=nombres,
+            y=[(v or 0) * 100 for v in valores],
+            marker=dict(color=[COLOR_MODELO, COLOR_BASELINE], pattern_shape=["", "/"]),
+            text=[f"{(v or 0):.1%}" for v in valores],
+            textposition="outside",
+            showlegend=False,
+        )
+    )
+    fig.add_hline(
+        y=COBERTURA_NOMINAL * 100,
+        line=dict(color=COLORES["aviso"], dash="dash"),
+        annotation_text="Objetivo 80 %",
+        annotation_position="bottom left",
+        annotation_font_color=COLORES["aviso"],
+    )
+    fig.update_yaxes(title="% de casos dentro de P10–P90", ticksuffix="%", range=[0, 105])
+    fig.update_layout(hovermode="closest")
+    return estilo_figura(fig, 360)
+
+
+def shap_barras(shap_top: list[dict[str, Any]], n: int) -> go.Figure:
+    """Importancia SHAP global (media |SHAP|) de las n variables más influyentes."""
+    df = pd.DataFrame(shap_top).head(n)
+    fig = go.Figure()
+    if df.empty:
+        return estilo_figura(fig, 300)
+    df = df.iloc[::-1]
+    fig.add_trace(
+        go.Bar(
+            y=df["variable"],
+            x=df["mean_abs_shap"],
+            orientation="h",
+            marker=dict(color=COLORES["acento"]),
+            text=[f"{p:.0%}" for p in df.get("proporcion", [0] * len(df))],
+            textposition="outside",
+            hovertemplate="%{y}: %{x:.4f}<extra></extra>",
+            showlegend=False,
+        )
+    )
+    fig.update_xaxes(title="Impacto medio en la predicción |SHAP| (log-rendimiento)")
+    fig.update_layout(hovermode="closest")
+    return estilo_figura(fig, max(300, 28 * len(df) + 100))
+
+
+def kmeans_metricas(df: pd.DataFrame, k_elegido: int | None) -> go.Figure:
+    """Codo (inercia), Silueta y Davies-Bouldin por k, con el k elegido marcado."""
+    fig = make_subplots(
+        rows=1,
+        cols=3,
+        subplot_titles=(
+            "Codo · inercia (★ = k elegido)",
+            "Silueta (↑ mejor)",
+            "Davies-Bouldin (↓ mejor)",
+        ),
+        horizontal_spacing=0.08,
+    )
+    for i, (col, color) in enumerate(
+        (
+            ("inercia", COLORES["acento"]),
+            ("silueta", COLORES["sube"]),
+            ("davies_bouldin", COLORES["aviso"]),
+        ),
+        start=1,
+    ):
+        if col not in df:
+            continue
+        fig.add_trace(
+            go.Scatter(
+                x=df["k"],
+                y=df[col],
+                mode="lines+markers",
+                line=dict(color=color, width=2),
+                marker=dict(size=8),
+                name=col,
+                showlegend=False,
+                hovertemplate="k=%{x}: %{y:.3f}<extra></extra>",
+            ),
+            row=1,
+            col=i,
+        )
+        if k_elegido is not None and k_elegido in set(df["k"]):
+            fila = df[df["k"] == k_elegido].iloc[0]
+            fig.add_trace(
+                go.Scatter(
+                    x=[k_elegido],
+                    y=[fila[col]],
+                    mode="markers",
+                    marker=dict(size=16, symbol="star", color=COLORES["texto"]),
+                    name=f"k elegido = {k_elegido}",
+                    showlegend=False,
+                    hoverinfo="skip",
+                ),
+                row=1,
+                col=i,
+            )
+    fig.update_xaxes(dtick=1, title="k")
+    fig = estilo_figura(fig, 340)
+    fig.update_layout(hovermode="closest", margin=dict(t=50))
+    return fig

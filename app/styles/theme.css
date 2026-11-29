@@ -88,3 +88,42 @@ div[data-testid="stMetricValue"] { font-family: var(--pa-mono); }
 .stButton > button { border: 1px solid var(--pa-up); color: var(--pa-up); background: transparent;
   font-family: var(--pa-mono); border-radius: 8px; }
 .stButton > button:hover { background: rgba(0, 229, 160, .1); border-color: var(--pa-up); color: var(--pa-up); }
+
+/* --- Extensiones (páginas con datos reales) --- */
+.pa-muted { color: var(--pa-muted); }
+.pa-offline { color: var(--pa-down); border-color: rgba(255,77,106,.45); }
+.pa-offline::before { background: var(--pa-down); box-shadow: 0 0 8px var(--pa-down); }
+
+.pa-kpi { min-height: 108px; }
+
+.pa-badge-sube { color: var(--pa-up); border-color: rgba(0,229,160,.45); }
+.pa-badge-baja { color: var(--pa-down); border-color: rgba(255,77,106,.45); }
+.pa-badge-acento { color: var(--pa-accent); border-color: rgba(34,211,238,.45); }
+.pa-badge-aviso { color: var(--pa-warn); border-color: rgba(245,184,65,.45); }
+
+.pa-nota { background: rgba(15, 20, 27, .85); border: 1px solid var(--pa-border);
+  border-left: 3px solid var(--pa-accent); border-radius: 10px; padding: .75rem 1rem;
+  color: var(--pa-text); font-size: .9rem; line-height: 1.55; margin: .4rem 0 .8rem; }
+.pa-nota-aviso { border-left-color: var(--pa-warn); }
+.pa-nota-sube { border-left-color: var(--pa-up); }
+.pa-nota-baja { border-left-color: var(--pa-down); }
+.pa-nota-titulo { font-family: var(--pa-mono); font-size: .74rem; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--pa-muted); margin-bottom: .3rem; }
+
+.pa-hero { font-size: 2.1rem; font-weight: 700; line-height: 1.15; margin: .6rem 0 .3rem; }
+.pa-hero em { font-style: normal; color: var(--pa-down); }
+.pa-lead { color: #B8C4CF; font-size: 1rem; max-width: 60rem; }
+
+.pa-explicacion { font-size: 1.02rem; line-height: 1.7; }
+
+/* Aviso legal fijo (siempre visible) */
+.pa-disclaimer-fijo { position: fixed; left: 0; right: 0; bottom: 0; z-index: 999990;
+  text-align: center; font-size: .76rem; color: #C9D3DC; padding: .35rem 1rem;
+  background: rgba(7, 9, 13, .94); border-top: 1px solid var(--pa-border);
+  font-family: var(--pa-mono); letter-spacing: .02em; }
+.block-container { padding-bottom: 3.5rem; }
+
+/* Respeta usuarios con movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .pa-ticker-track, .pa-live::before { animation: none; }
+}

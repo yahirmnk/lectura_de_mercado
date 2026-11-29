@@ -1,5 +1,6 @@
 """Componentes visuales reutilizables del tema de ProyectaIA."""
 
+from html import escape
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -27,24 +28,42 @@ def cargar_tema() -> None:
     st.markdown(f"<style>{_CSS.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 
-def encabezado(subtitulo: str) -> None:
-    """Logotipo de texto, subtítulo e indicador de estado."""
+def encabezado(subtitulo: str, en_linea: bool | None = True) -> None:
+    """Logotipo de texto, subtítulo e indicador de estado de la API.
+
+    en_linea: True = "EN LÍNEA", False = "SIN CONEXIÓN", None = sin indicador.
+    """
+    if en_linea is None:
+        estado = ""
+    elif en_linea:
+        estado = '<span class="pa-live">EN LÍNEA</span>'
+    else:
+        estado = '<span class="pa-live pa-offline">SIN CONEXIÓN</span>'
     st.markdown(
-        f"""<div class="pa-brand"><span class="pa-logo">PROYECTA·IA</span>
-        <span class="pa-live">EN LÍNEA</span></div>
-        <div class="pa-sub">{subtitulo}</div>""",
+        f"""<div class="pa-brand"><span class="pa-logo">PROYECTA·IA</span>{estado}</div>
+        <div class="pa-sub">{escape(subtitulo)}</div>""",
         unsafe_allow_html=True,
     )
 
 
-def ticker(items: list[tuple[str, float, float]]) -> None:
-    """Cinta animada de precios. items = [(símbolo, precio, cambio_%)]."""
+def ticker(items: list[tuple[str, float | str, float | None]]) -> None:
+    """Cinta animada. items = [(símbolo, valor, cambio_%)]; valor puede ser texto ya
+    formateado y cambio None para no mostrar variación."""
     partes = []
-    for simbolo, precio, cambio in items:
-        clase, flecha = ("pa-up", "▲") if cambio >= 0 else ("pa-down", "▼")
+    for simbolo, valor, cambio in items:
+        texto = valor if isinstance(valor, str) else f"{valor:,.2f}"
+        variacion = ""
+        if cambio is not None:
+            if cambio > 0:
+                clase, flecha = "pa-up", "▲"
+            elif cambio < 0:
+                clase, flecha = "pa-down", "▼"
+            else:
+                clase, flecha = "pa-muted", "■"
+            variacion = f' <span class="{clase}">{flecha} {cambio:+.2f}%</span>'
         partes.append(
-            f'<span class="pa-ticker-item"><b>{simbolo}</b>{precio:,.2f} '
-            f'<span class="{clase}">{flecha} {cambio:+.2f}%</span></span>'
+            f'<span class="pa-ticker-item"><b>{escape(simbolo)}</b>'
+            f"{escape(texto)}{variacion}</span>"
         )
     pista = "".join(partes) * 2  # duplicado para que el desplazamiento sea continuo
     st.markdown(
@@ -53,15 +72,47 @@ def ticker(items: list[tuple[str, float, float]]) -> None:
     )
 
 
-def kpi(etiqueta: str, valor: str, delta: str = "", positivo: bool | None = None) -> None:
-    """Tarjeta de indicador. positivo=None → delta en color de acento."""
+def kpi(
+    etiqueta: str,
+    valor: str,
+    delta: str = "",
+    positivo: bool | None = None,
+    ayuda: str = "",
+) -> None:
+    """Tarjeta de indicador. positivo=None → delta en color de acento.
+
+    El delta debe incluir ▲/▼ o texto: el color nunca es la única señal.
+    """
     clase = "pa-accent" if positivo is None else ("pa-up" if positivo else "pa-down")
+    titulo = f' title="{escape(ayuda)}"' if ayuda else ""
     st.markdown(
-        f"""<div class="pa-card"><div class="pa-kpi-label">{etiqueta}</div>
-        <div class="pa-kpi-value">{valor}</div>
-        <div class="pa-kpi-delta {clase}">{delta}</div></div>""",
+        f"""<div class="pa-card pa-kpi"{titulo}><div class="pa-kpi-label">{escape(etiqueta)}</div>
+        <div class="pa-kpi-value">{escape(valor)}</div>
+        <div class="pa-kpi-delta {clase}">{escape(delta)}</div></div>""",
         unsafe_allow_html=True,
     )
+
+
+def nota(texto: str, tipo: str = "info", titulo: str = "") -> None:
+    """Panel de texto con borde de color. tipo: info | aviso | sube | baja."""
+    icono = {"info": "ⓘ", "aviso": "⚠", "sube": "▲", "baja": "▼"}.get(tipo, "ⓘ")
+    cabecera = f'<div class="pa-nota-titulo">{icono} {escape(titulo)}</div>' if titulo else ""
+    cuerpo = escape(texto).replace("\n", "<br>")
+    st.markdown(
+        f'<div class="pa-nota pa-nota-{tipo}">{cabecera}<div>{cuerpo}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def insignia(texto: str, tipo: str = "") -> str:
+    """HTML de una insignia `.pa-badge` (tipo: '', 'sube', 'baja', 'acento', 'aviso')."""
+    clase = f" pa-badge-{tipo}" if tipo else ""
+    return f'<span class="pa-badge{clase}">{escape(texto)}</span>'
+
+
+def error_api(mensaje: str) -> None:
+    """Aviso amable cuando la API no responde (sin trazas)."""
+    nota(mensaje, "aviso", "Servicio no disponible")
 
 
 def seccion(titulo: str) -> None:
@@ -72,6 +123,14 @@ def seccion(titulo: str) -> None:
 def aviso() -> None:
     """Aviso legal al pie de la página."""
     st.markdown(f'<div class="pa-disclaimer">⚠ {AVISO_LEGAL}</div>', unsafe_allow_html=True)
+
+
+def aviso_fijo() -> None:
+    """Aviso legal fijo en la parte inferior de la ventana (visible en todas las páginas)."""
+    st.markdown(
+        f'<div class="pa-disclaimer-fijo" role="note">⚠ {AVISO_LEGAL}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def estilo_figura(fig: go.Figure, alto: int = 420) -> go.Figure:
