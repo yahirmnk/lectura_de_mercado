@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     outlier_window: int = 252  # ventana (pasada) para la detección robusta de atípicos
     outlier_mad_k: float = 5.0  # umbral en desviaciones MAD
     target_horizons: list[int] = [21, 63, 126, 252]
+    # Variables relativas entre índices (correlación/beta 63d, momentum relativo): ticker -> par.
+    etl_pares_cruzados: dict[str, str] = {"^GSPC": "^IXIC", "^IXIC": "^GSPC"}
 
     # --- ML: modelo supervisado (LightGBM cuantílico) ---
     models_dir: str = "models"
@@ -96,6 +98,48 @@ class Settings(BaseSettings):
     # Baseline: cuantiles históricos expansivos (None) o móviles de N días.
     ml_baseline_window: int | None = None
     ml_baseline_min_obs: int = 252
+    # Variables técnicas de corto plazo (etl.features): el modelo de 12 m NO las usa
+    # (`columnas_conjunto` las excluye para conservar exactamente sus conjuntos A/B/C).
+    ml_technical_features: list[str] = [
+        "ret_1w",
+        "ret_2w",
+        "rsi_14",
+        "dist_sma20",
+        "vol_1w",
+        "ratio_vol_1m_12m",
+        "z_ret_1m",
+        "corr_63d",
+        "beta_63d",
+        "ret_rel_1m",
+        "ret_rel_3m",
+    ]
+
+    # --- ML: horizontes cortos (1 y 3 meses), ver ml/train_corto.py y ADR-008 ---
+    model_version_corto: str = "corto-v1"  # experimento evaluado (train hasta inicio_test - h)
+    model_version_corto_produccion: str = "corto-v1-prod"  # todos los datos, servida
+    ml_corto_horizontes: dict[str, int] = {"1m": 21, "3m": 63}  # etiqueta -> días hábiles
+    # Mismo periodo de test que v1 (12 m) para comparabilidad; purga = horizonte.
+    ml_corto_test_inicio: str = "2022-11-25"
+    ml_corto_test_fin: str = "2025-11-25"
+    ml_corto_n_trials: int = 30  # trials de Optuna por cuantil y horizonte
+    # Conjuntos candidatos: base de 12 m (A/B/C) + grupos extra ("tecnicas", "interacciones").
+    ml_corto_conjuntos: dict[str, dict] = {
+        "M": {"base": "B", "extras": []},
+        "T": {"base": "B", "extras": ["tecnicas"]},
+        "TI": {"base": "B", "extras": ["tecnicas", "interacciones"]},
+        "TC": {"base": "C", "extras": ["tecnicas"]},
+    }
+    # Variables que se multiplican por `indice_ixic` en el grupo "interacciones".
+    ml_corto_interacciones: list[str] = [
+        "ret_1w",
+        "ret_1m",
+        "rsi_14",
+        "dist_sma20",
+        "vol_1m",
+        "ratio_vol_1m_12m",
+        "beta_63d",
+        "ret_rel_1m",
+    ]
 
     # --- ML: K-Means de perfiles de riesgo ---
     kmeans_k_range: list[int] = [2, 3, 4, 5, 6]

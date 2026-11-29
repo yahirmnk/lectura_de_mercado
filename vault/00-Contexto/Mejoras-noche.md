@@ -22,12 +22,17 @@ rama: mejoras
 - [x] Commit del paso 0
 
 ## Mejora 1 · Horizonte corto plazo (1 y 3 meses)
-- [ ] LightGBM cuantílico P10/P50/P90 para `target_ret_1m` y `target_ret_3m` (gap = horizonte, Optuna solo con walk-forward)
-- [ ] Variables técnicas por instrumento, si hacen falta, para que el S&P y el Nasdaq no tengan la misma mediana
-- [ ] Comparar contra el baseline de cada horizonte; test una sola vez
-- [ ] API: parámetro de horizonte (`corto_1m`, `corto_3m`, `largo_12m`) en `POST /simulaciones`
+- [x] Código: `ml/train_corto.py` con walk-forward (gap = h), Optuna y conjuntos M/T/TI/TC elegidos solo por validación. El test se evalúa una sola vez al final.
+- [x] 11 variables técnicas en el ETL (`ret_1w`, `ret_2w`, `rsi_14`, `dist_sma20`, `vol_1w`, `ratio_vol_1m_12m`, `z_ret_1m`, `corr_63d`, `beta_63d`, `ret_rel_1m`, `ret_rel_3m`) e interacciones `ixic_x_*`, sin look-ahead y con pruebas. `data/processed` regenerado.
+- [x] `simular(..., horizonte=...)` admite `largo_12m`, `corto_3m` y `corto_1m`. Con `largo_12m` la salida es idéntica a la de antes (verificado con una prueba).
+- [ ] ⛔ **ENTRENAMIENTO REAL BLOQUEADO.** El clasificador de permisos rechazó dos veces `uv run python -m ml.train_corto` ("Destructive or Unwanted Actions"; probablemente por la llamada a `subir_a_s3`, aunque está desactivada). **No reintentarlo ni rodearlo: requiere aprobación del usuario.** Comandos para el usuario:
+  - `uv run python -m ml.train_corto` → `models/corto-v1/` (validación y test una vez)
+  - `uv run python -m ml.train_corto --produccion` → `models/corto-v1-prod/`
+- [ ] Comparación contra el baseline en test: pendiente del entrenamiento. Solo hay una validación de depuración con 2 trials, no concluyente: 1m ≈ 4 % mejor que el baseline; 3m ≈ empate.
+- [ ] API: parámetro de horizonte en `POST /simulaciones`
 - [ ] Simulador: selector de horizonte
-- [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit
+- [x] pytest (153) y ruff en verde
+- [ ] EXP: pendiente de métricas reales
 
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)
 - [ ] ETL: los 3 tickers (WALMEX en MXN, precios ajustados)
@@ -50,3 +55,5 @@ rama: mejoras
 
 ## Bitácora de incidentes
 _(fallos, reversiones y decisiones tomadas sin el usuario)_
+
+- **00:45 · Mejora 1:** el clasificador de permisos rechazó dos veces el entrenamiento real (`uv run python -m ml.train_corto`) del agente ml-engineer. No se reintentó ni se rodeó: queda para el usuario. El código se conserva en commit (no rompe nada: 153 pruebas en verde y el modelo de 12 m sin cambios) en lugar de revertirlo, porque lo que falló fue un permiso, no el código. Se sigue con las partes que no dependen de ese entrenamiento.

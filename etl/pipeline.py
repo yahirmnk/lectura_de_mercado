@@ -17,7 +17,12 @@ import pandas as pd
 from core.config import Settings, get_settings
 from etl.clean import clean_banxico, clean_fred, clean_market
 from etl.extract import extract_banxico, extract_fred, extract_yfinance
-from etl.features import build_features, build_macro_disponible, columnas_explicativas
+from etl.features import (
+    add_cross_index_features,
+    build_features,
+    build_macro_disponible,
+    columnas_explicativas,
+)
 from etl.load import load_parquet, load_to_s3, nombre_archivo
 
 logger = logging.getLogger("etl.pipeline")
@@ -159,9 +164,11 @@ def run_pipeline(settings: Settings | None = None) -> dict[str, pd.DataFrame]:
     for ticker in settings.yf_tickers:
         if ticker not in precios:
             continue
-        tabla = build_features(precios[ticker], macro_disp, settings, ticker=ticker)
+        tablas[ticker] = build_features(precios[ticker], macro_disp, settings, ticker=ticker)
+    # Variables relativas entre índices (correlación/beta móviles, momentum relativo).
+    tablas = add_cross_index_features(tablas, settings.etl_pares_cruzados)
+    for ticker, tabla in tablas.items():
         load_parquet(tabla, dirs["processed"] / "features" / f"{nombre_archivo(ticker)}.parquet")
-        tablas[ticker] = tabla
     if tablas:
         load_parquet(pd.concat(tablas.values()), dirs["processed"] / "features_all.parquet")
 
