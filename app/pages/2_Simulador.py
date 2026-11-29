@@ -1,4 +1,10 @@
-"""Simulador: monto, plazo e instrumento → abanico P10/P50/P90, pérdida, CETES e inflación."""
+"""Simulador: monto, plazo, horizonte e instrumento → abanico P10/P50/P90, pérdida, CETES e
+inflación.
+
+Horizontes: largo plazo (modelo de 12 meses encadenado a varios años) o corto plazo (1 o 3
+meses, modelo propio con variables técnicas). Los cortos no disponibles se muestran con una
+nota amable, nunca con un error.
+"""
 
 import pandas as pd
 import streamlit as st
@@ -7,22 +13,40 @@ from app.components import api
 from app.components.formato import (
     PERFILES,
     dinero,
+    es_corto,
     es_numero,
     etiqueta_instrumento,
     filtrar_instrumentos,
     flecha,
+    meses_texto,
     pct,
     pct_flecha,
-    plazo_texto,
+    plazo_simulacion,
     rendimiento_real,
     valor_inflacion,
 )
 from app.components.graficas import abanico
-from app.components.pagina import cargar, iniciar
+from app.components.pagina import cargar, detener_con_error, iniciar
 from app.components.theme import aviso, insignia, kpi, nota, seccion
 
 CETES = "CETES28"
 TIPOS = {"indice": "Índice", "etf": "ETF", "bancario": "Bancario"}
+EXPLICACION_HORIZONTE = {
+    "largo": (
+        "Proyección a varios años: el primer año usa el modelo de 12 meses con las condiciones "
+        "actuales y los siguientes, cuantiles históricos. El rango P10–P90 se ensancha con el "
+        "plazo, pero por año la incertidumbre relativa es menor: los años buenos y malos "
+        "tienden a compensarse."
+    ),
+    "corto": (
+        "El corto plazo usa un modelo distinto, entrenado para el rendimiento de 1 o 3 meses "
+        "con variables técnicas (impulso de las últimas semanas, RSI, distancia a la media de "
+        "20 días, volatilidad reciente, correlación y beta). El rango en dinero es más "
+        "estrecho porque hay menos tiempo, pero la incertidumbre relativa es mayor: en pocas "
+        "semanas domina el ruido del mercado y la mediana dice poco; fíjate en el rango "
+        "P10–P90 y en la probabilidad de perder."
+    ),
+}
 
 iniciar("Simulador de escenarios · ¿cuánto podría valer tu inversión?")
 catalogo = cargar(api.instrumentos)
@@ -31,6 +55,10 @@ claves_validas = {i["clave"] for i in catalogo}
 estado = st.session_state.setdefault(
     "simulador", {"monto": 10_000.0, "plazo": 5.0, "instrumento": "SPY"}
 )
+estado.setdefault("horizonte", api.HORIZONTE_LARGO)
+horizontes = {h["clave"]: h for h in api.horizontes()}
+if estado["horizonte"] not in horizontes:
+    estado["horizonte"] = api.HORIZONTE_LARGO
 if estado["instrumento"] not in claves_validas and catalogo:
     estado["instrumento"] = catalogo[0]["clave"]
 
@@ -61,6 +89,31 @@ if perfiles or tipos:
 por_clave = {i["clave"]: i for i in catalogo}
 claves = [i["clave"] for i in opciones]
 
+if "horizonte_simulador" not in st.session_state:  # restaura la elección al volver
+    st.session_state["horizonte_simulador"] = estado["horizonte"]
+horizonte = st.radio(
+    "Horizonte de la proyección",
+    list(horizontes),
+    key="horizonte_simulador",
+    horizontal=True,
+    format_func=lambda c: (
+        horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
+    ),
+    help="El largo plazo proyecta a varios años; el corto plazo, a 1 o 3 meses.",
+)
+estado["horizonte"] = horizonte
+info_h = horizontes[horizonte]
+corto = horizonte != api.HORIZONTE_LARGO
+if not info_h["disponible"]:
+    nota(
+        f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Mientras tanto, elige «"
+        f"{horizontes[api.HORIZONTE_LARGO]['etiqueta']}» para proyectar tu inversión.",
+        "info",
+        f"{info_h['etiqueta']} · aún no disponible",
+    )
+    aviso()
+    st.stop()
+
 with st.form("form_simulador", border=False):
     f1, f2, f3, f4 = st.columns([2.2, 1.3, 1.6, 0.9], vertical_alignment="bottom")
     with f1:
@@ -84,14 +137,24 @@ with st.form("form_simulador", border=False):
             help="Se interpreta en la moneda del instrumento (USD o MXN).",
         )
     with f3:
-        plazo = st.slider(
-            "Plazo (años)",
-            min_value=1.0,
-            max_value=30.0,
-            value=float(estado["plazo"]),
-            step=0.5,
-            format="%.1f",
-        )
+        if corto:
+            st.text_input(
+                "Plazo (fijo en corto plazo)",
+                value=meses_texto(info_h["meses"]),
+                disabled=True,
+                key=f"plazo_fijo_{horizonte}",
+                help="En corto plazo el plazo es el propio horizonte del modelo.",
+            )
+            plazo = float(estado["plazo"])
+        else:
+            plazo = st.slider(
+                "Plazo (años)",
+                min_value=1.0,
+                max_value=30.0,
+                value=float(estado["plazo"]),
+                step=0.5,
+                format="%.1f",
+            )
     with f4:
         enviado = st.form_submit_button("▶ Simular", width="stretch")
 if enviado:
@@ -100,14 +163,31 @@ if enviado:
 inst = por_clave[estado["instrumento"]]
 moneda = inst.get("moneda", "USD")
 with st.spinner("Simulando 10,000 escenarios…"):
-    sim = cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], estado["instrumento"])
+    if corto:
+        try:
+            sim = api.simular_en_sesion(
+                estado["monto"], estado["plazo"], estado["instrumento"], horizonte
+            )
+        except api.ErrorAPI as exc:
+            if exc.codigo is None:  # la API no responde: mismo trato que en largo plazo
+                detener_con_error(exc.mensaje)
+            nota(
+                f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Por ahora el servicio no pudo calcular "
+                f"«{info_h['etiqueta']}»; prueba con el largo plazo.",
+                "info",
+                "Corto plazo · aún no disponible",
+            )
+            aviso()
+            st.stop()
+    else:
+        sim = cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], estado["instrumento"])
 st.session_state["ultima_simulacion_id"] = sim["id"]
 
 es_cetes = sim["instrumento"] == CETES
 comparacion = None
 if comparar_cetes and not es_cetes and CETES in claves_validas:
     try:
-        comparacion = api.simular_en_sesion(estado["monto"], estado["plazo"], CETES)
+        comparacion = api.simular_en_sesion(estado["monto"], estado["plazo"], CETES, horizonte)
     except api.ErrorAPI:
         comparacion = None
 try:
@@ -120,13 +200,19 @@ if not es_numero(inflacion):
     )
 
 monto_v, plazo_v = float(sim["monto"]), float(sim["plazo_anios"])
+plazo_txt = plazo_simulacion(sim)
+sim_corto = es_corto(sim)
 rt = sim.get("rendimiento_total") or {}
 
 # --- Resultado ---
-seccion(f"Resultado · {sim['instrumento']} · {dinero(monto_v, moneda)} · {plazo_texto(plazo_v)}")
+seccion(f"Resultado · {sim['instrumento']} · {dinero(monto_v, moneda)} · {plazo_txt}")
 st.markdown(
     " ".join(
         [
+            insignia(
+                f"Horizonte corto · {plazo_txt}" if sim_corto else "Horizonte largo · 12 meses",
+                "aviso" if sim_corto else "acento",
+            ),
             insignia(f"Perfil {inst.get('perfil_riesgo') or '—'}", "acento"),
             insignia(f"Modelo {sim.get('version_modelo') or '—'}"),
             insignia(f"Condiciones al {sim.get('fecha_condiciones') or 'hoy'}"),
@@ -149,7 +235,12 @@ with k2:
     kpi(
         "Central (P50)",
         dinero(sim["p50"], moneda),
-        f"{pct_flecha(rt.get('p50'))} total · {pct(sim.get('rendimiento_anualizado_p50'))} anual",
+        (
+            f"{pct_flecha(rt.get('p50'))} en {plazo_txt}"
+            if sim_corto
+            else f"{pct_flecha(rt.get('p50'))} total · "
+            f"{pct(sim.get('rendimiento_anualizado_p50'))} anual"
+        ),
         sim["p50"] >= monto_v,
         ayuda="La mitad de los escenarios termina arriba y la mitad abajo.",
     )
@@ -172,6 +263,11 @@ with k4:
     )
 
 nota(sim.get("nota_moneda", ""), "aviso", f"Moneda · {moneda}")
+nota(
+    EXPLICACION_HORIZONTE["corto" if sim_corto else "largo"],
+    "info",
+    f"Horizonte · {plazo_txt if sim_corto else 'largo plazo'}",
+)
 
 st.plotly_chart(
     abanico(sim, inflacion, comparacion, ver_muestras, moneda),
@@ -187,7 +283,7 @@ with c1:
     kpi(
         "Necesitas para no perder poder de compra",
         dinero(necesario, moneda),
-        f"inflación México {pct(inflacion, 2)} anual × {plazo_texto(plazo_v)}",
+        f"inflación México {pct(inflacion, 2)} anual × {plazo_txt}",
         ayuda="Monto que compra lo mismo que hoy al final del plazo.",
     )
 with c2:

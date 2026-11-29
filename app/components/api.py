@@ -21,6 +21,15 @@ MENSAJE_SIN_CONEXION = (
 )
 
 
+HORIZONTE_LARGO = "largo_12m"
+HORIZONTES: dict[str, tuple[str, int]] = {
+    "largo_12m": ("Largo plazo (12 meses, proyección a varios años)", 12),
+    "corto_3m": ("Corto plazo · 3 meses", 3),
+    "corto_1m": ("Corto plazo · 1 mes", 1),
+}
+MOTIVO_CORTO_NO_DISPONIBLE = "Disponible cuando se entrenen los modelos de corto plazo."
+
+
 class ErrorAPI(Exception):
     """Error amable para mostrar al usuario (sin trazas)."""
 
@@ -104,25 +113,81 @@ def explicar(simulacion_id: str) -> dict[str, Any]:
     return solicitar("POST", "/explicacion", json={"simulacion_id": simulacion_id})
 
 
+def horizontes_predeterminados() -> list[dict[str, Any]]:
+    """Horizontes conocidos cuando la API no los informa: solo el largo plazo disponible."""
+    return [
+        {
+            "clave": clave,
+            "etiqueta": etiqueta,
+            "meses": meses,
+            "disponible": clave == HORIZONTE_LARGO,
+            "motivo": None if clave == HORIZONTE_LARGO else MOTIVO_CORTO_NO_DISPONIBLE,
+        }
+        for clave, (etiqueta, meses) in HORIZONTES.items()
+    ]
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def horizontes() -> list[dict[str, Any]]:
+    """GET /simulaciones/horizontes, siempre con los tres horizontes conocidos.
+
+    Si la ruta no existe (404), el servicio no está listo (503) o la API no responde, se
+    asume que solo el largo plazo está disponible (nunca lanza `ErrorAPI`). El largo plazo
+    se considera disponible siempre: es el modelo original.
+    """
+    base = {h["clave"]: h for h in horizontes_predeterminados()}
+    try:
+        respuesta = solicitar("GET", "/simulaciones/horizontes")
+    except ErrorAPI:
+        return list(base.values())
+    lista = respuesta.get("horizontes", []) if isinstance(respuesta, dict) else respuesta
+    for h in lista or []:
+        clave = h.get("clave") if isinstance(h, dict) else None
+        if clave in base and clave != HORIZONTE_LARGO:  # etiquetas propias de la interfaz
+            disponible = bool(h.get("disponible"))
+            base[clave]["disponible"] = disponible
+            base[clave]["motivo"] = (
+                None if disponible else (h.get("motivo") or MOTIVO_CORTO_NO_DISPONIBLE)
+            )
+    return list(base.values())
+
+
 # --- Escrituras sin caché ---
 
 
-def simular(monto: float, plazo_anios: float, instrumento: str) -> dict[str, Any]:
-    """POST /simulaciones (crea un registro; no se cachea)."""
-    cuerpo = {"monto": float(monto), "plazo_anios": float(plazo_anios), "instrumento": instrumento}
+def simular(
+    monto: float, plazo_anios: float, instrumento: str, horizonte: str = HORIZONTE_LARGO
+) -> dict[str, Any]:
+    """POST /simulaciones (crea un registro; no se cachea).
+
+    `horizonte` solo se envía si no es el largo plazo (compatible con la API anterior).
+    """
+    cuerpo: dict[str, Any] = {
+        "monto": float(monto),
+        "plazo_anios": float(plazo_anios),
+        "instrumento": instrumento,
+    }
+    if horizonte != HORIZONTE_LARGO:
+        cuerpo["horizonte"] = horizonte
     return solicitar("POST", "/simulaciones", json=cuerpo)
 
 
-def simular_en_sesion(monto: float, plazo_anios: float, instrumento: str) -> dict[str, Any]:
-    """Simula una vez por combinación de parámetros y sesión (evita repetir en cada rerun).
+def simular_en_sesion(
+    monto: float, plazo_anios: float, instrumento: str, horizonte: str = HORIZONTE_LARGO
+) -> dict[str, Any]:
+    """Simula una vez por combinación de parámetros, horizonte y sesión (sin repetir en reruns).
 
-    Además guarda la simulación en el historial de la sesión para el Asistente IA.
+    En corto plazo el plazo es el horizonte, así que no forma parte de la llave. Además guarda
+    la simulación en el historial de la sesión para el Asistente IA.
     """
-    llave = (round(float(monto), 2), round(float(plazo_anios), 2), instrumento)
+    plazo_llave = round(float(plazo_anios), 2) if horizonte == HORIZONTE_LARGO else None
+    llave = (round(float(monto), 2), plazo_llave, instrumento, horizonte)
     memo: dict = st.session_state.setdefault("_simulaciones_memo", {})
     if llave not in memo:
-        memo[llave] = simular(monto, plazo_anios, instrumento)
-        registrar_simulacion(memo[llave])
+        sim = simular(monto, plazo_anios, instrumento, horizonte)
+        sim.setdefault("horizonte", horizonte)
+        memo[llave] = sim
+        registrar_simulacion(sim)
     return memo[llave]
 
 

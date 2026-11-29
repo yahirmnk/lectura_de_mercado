@@ -15,6 +15,7 @@ class SaludOut(BaseModel):
                     "modelo_cargado": True,
                     "version_modelo": "v2",
                     "bd_conectada": True,
+                    "horizontes_disponibles": ["largo_12m"],
                 }
             ]
         }
@@ -25,3 +26,9 @@ class SaludOut(BaseModel):
     modelo_cargado: bool = Field(..., description="True si el contexto de Monte Carlo cargó.")
     version_modelo: str | None = Field(None, description="Versión de modelo servida.")
     bd_conectada: bool = Field(..., description="True si PostgreSQL responde a `SELECT 1`.")
+    horizontes_disponibles: list[str] = Field(
+        default_factory=list,
+        description="Horizontes simulables ahora (ver GET /simulaciones/horizontes); vacía "
+        "si el modelo no está cargado.",
+        examples=[["largo_12m", "corto_3m", "corto_1m"]],
+    )

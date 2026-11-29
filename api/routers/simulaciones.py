@@ -7,9 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from api.deps import requerir_contexto
+from api.deps import get_estado, requerir_contexto
 from api.models import Simulacion
-from api.schemas.simulaciones import SimulacionIn, SimulacionOut
+from api.schemas.simulaciones import HorizontesOut, SimulacionIn, SimulacionOut
+from api.services.estado import EstadoModelos
+from api.services.horizontes import listar_horizontes
 from api.services.instrumentos import buscar_instrumento
 from api.services.simulaciones import (
     ErrorSimulacion,
@@ -26,23 +28,57 @@ router = APIRouter(prefix="/simulaciones", tags=["Simulaciones"])
 ERROR_BD = "La base de datos no está disponible; intente más tarde."
 
 
+@router.get(
+    "/horizontes",
+    response_model=HorizontesOut,
+    summary="Horizontes de proyección disponibles",
+    description=(
+        "Lista los valores que acepta el campo `horizonte` de POST /simulaciones: "
+        "`largo_12m` (modelo de 12 meses; el plazo lo elige el usuario en años), `corto_3m` "
+        "y `corto_1m` (el plazo es el horizonte). Para cada uno indica la etiqueta en "
+        "español, los meses, si está disponible con los modelos cargados y, si no, el motivo. "
+        "Nunca falla: sin modelo cargado todos aparecen como no disponibles."
+    ),
+)
+def horizontes(estado: Annotated[EstadoModelos, Depends(get_estado)]) -> HorizontesOut:
+    """Catálogo de horizontes con su disponibilidad."""
+    return HorizontesOut.model_validate(listar_horizontes(estado.contexto))
+
+
 @router.post(
     "",
     response_model=SimulacionOut,
     status_code=status.HTTP_201_CREATED,
     summary="Simular escenarios de inversión",
     description=(
-        "Proyecta el valor final de `monto` invertido `plazo_anios` en `instrumento` con un "
-        "Monte Carlo alimentado por los cuantiles P10/P50/P90 del modelo LightGBM (año 1, "
-        "condiciones actuales del índice) y del baseline histórico (años siguientes). "
+        "Proyecta el valor final de `monto` invertido en `instrumento` con un Monte Carlo "
+        "alimentado por los cuantiles P10/P50/P90 de un modelo LightGBM de regresión "
+        "cuantílica.\n\n"
+        "- `horizonte = largo_12m` (por defecto): el plazo es `plazo_anios` (1 a 30). Año 1 "
+        "con el modelo de 12 meses en las condiciones actuales del índice; años siguientes con "
+        "el baseline histórico.\n"
+        "- `horizonte = corto_3m` o `corto_1m`: el plazo es el horizonte (3 o 1 meses) y "
+        "`plazo_anios` se ignora; se usan los modelos de corto plazo. La respuesta agrega "
+        "`cuantiles_horizonte_simple` y `cuantiles_base_simple`.\n\n"
         "Devuelve escenarios P10/P50/P90, probabilidad de pérdida, rendimiento anualizado del "
-        "escenario central, trayectorias para graficar y supuestos. Se guarda en la BD. "
-        "Herramienta educativa. No constituye asesoría financiera."
+        "escenario central, `horizonte`, `plazo_meses`, trayectorias para graficar y supuestos. "
+        "Se guarda en la BD. Herramienta educativa. No constituye asesoría financiera."
     ),
     responses={
         404: {"description": "Usuario anónimo o instrumento no registrado."},
-        422: {"description": "Parámetros inválidos (monto, plazo o instrumento)."},
-        503: {"description": "Modelo no cargado o BD no disponible."},
+        422: {"description": "Parámetros inválidos (monto, plazo, instrumento u horizonte)."},
+        503: {
+            "description": "Modelo no cargado, horizonte corto sin modelos entrenados o BD no "
+            "disponible.",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "detail": "El horizonte de corto plazo aún no está disponible: los "
+                        "modelos no se han entrenado."
+                    }
+                }
+            },
+        },
     },
 )
 def crear(
@@ -70,6 +106,7 @@ def crear(
             contexto=contexto,
             settings=settings,
             usuario=usuario,
+            horizonte=entrada.horizonte,
         )
     except ErrorSimulacion as exc:
         db.rollback()

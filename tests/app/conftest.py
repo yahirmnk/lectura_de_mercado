@@ -232,12 +232,50 @@ def simulacion(monto: float, plazo: float, instrumento: str) -> dict[str, Any]:
     }
 
 
+MESES_HORIZONTE = {"corto_3m": 3, "corto_1m": 1}
+
+
+def simulacion_corta(monto: float, instrumento: str, horizonte: str) -> dict[str, Any]:
+    """Simulación falsa de corto plazo: `t` en años con 4 puntos por mes."""
+    meses = MESES_HORIZONTE[horizonte]
+    n = 4 * meses
+    t = [meses / 12 * k / n for k in range(n + 1)]
+    base = simulacion(monto, 1, instrumento)
+    es_cetes = instrumento == "CETES28"
+    f10, f50, f90 = (1.005, 1.005, 1.005) if es_cetes else (0.94, 1.01, 1.07)
+    p10 = [monto * f10 ** (x * 12 / meses) for x in t]
+    p50 = [monto * f50 ** (x * 12 / meses) for x in t]
+    p90 = [monto * f90 ** (x * 12 / meses) for x in t]
+    base.update(
+        horizonte=horizonte,
+        plazo_meses=meses,
+        plazo_anios=meses / 12,
+        p10=p10[-1],
+        p50=p50[-1],
+        p90=p90[-1],
+        media=p50[-1],
+        prob_perdida=0.0 if es_cetes else 0.42,
+        rendimiento_total={
+            k: v[-1] / monto - 1 for k, v in (("p10", p10), ("p50", p50), ("p90", p90))
+        },
+        trayectorias={"t": t, "p10": p10, "p50": p50, "p90": p90, "media": p50, "muestras": []},
+        version_modelo="corto-v1",
+    )
+    if not es_cetes:
+        base["cuantiles_horizonte_simple"] = {"q10": -0.06, "q50": 0.01, "q90": 0.07}
+        base["cuantiles_base_simple"] = {"q10": -0.05, "q50": 0.01, "q90": 0.06}
+    return base
+
+
 class APIFalsa:
     """Imita las rutas de la API; registra las llamadas recibidas."""
 
     def __init__(self) -> None:
         self.llamadas: list[tuple[str, str]] = []
         self.simulaciones: dict[str, dict[str, Any]] = {}
+        # None = la ruta /simulaciones/horizontes no existe (404), como en la API anterior.
+        self.horizontes_disponibles: set[str] | None = None
+        self.cuerpos_simulacion: list[dict[str, Any]] = []
 
     def __call__(self, metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
         """Respuesta según método y ruta."""
@@ -256,9 +294,33 @@ class APIFalsa:
             return mercado()
         if ruta == "/modelo/metricas":
             return metricas()
+        if ruta == "/simulaciones/horizontes":
+            if self.horizontes_disponibles is None:
+                raise api.ErrorAPI("Not Found", 404)
+            return {
+                "horizontes": [
+                    {
+                        "clave": clave,
+                        "etiqueta": clave,
+                        "meses": meses,
+                        "disponible": clave in self.horizontes_disponibles,
+                        "motivo": None
+                        if clave in self.horizontes_disponibles
+                        else "No se cargaron los modelos de corto plazo.",
+                    }
+                    for clave, meses in (("largo_12m", 12), ("corto_3m", 3), ("corto_1m", 1))
+                ]
+            }
         if ruta == "/simulaciones" and metodo == "POST":
             c = kwargs["json"]
-            sim = simulacion(c["monto"], c["plazo_anios"], c["instrumento"])
+            self.cuerpos_simulacion.append(dict(c))
+            horizonte = c.get("horizonte", "largo_12m")
+            if horizonte == "largo_12m":
+                sim = simulacion(c["monto"], c["plazo_anios"], c["instrumento"])
+            elif horizonte in (self.horizontes_disponibles or set()):
+                sim = simulacion_corta(c["monto"], c["instrumento"], horizonte)
+            else:
+                raise api.ErrorAPI(f"El horizonte {horizonte} no está disponible.", 503)
             self.simulaciones[sim["id"]] = sim
             return sim
         if ruta.startswith("/simulaciones/"):

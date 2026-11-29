@@ -8,8 +8,14 @@ from sqlalchemy.orm import Session
 
 from api.models import Prediccion, Simulacion, Usuario
 from api.schemas.comun import AVISO
+from api.services.horizontes import MENSAJE_CORTO_NO_DISPONIBLE
 from core.config import Settings
-from ml.montecarlo import ContextoMC, simular
+from ml.montecarlo import (
+    HORIZONTE_POR_DEFECTO,
+    ContextoMC,
+    HorizonteNoDisponibleError,
+    simular,
+)
 
 
 class ErrorSimulacion(Exception):
@@ -53,25 +59,45 @@ def crear_simulacion(
     db: Session,
     *,
     monto: float,
-    plazo_anios: float,
+    plazo_anios: float | None,
     instrumento_id: int,
     clave: str,
     contexto: ContextoMC,
     settings: Settings,
     usuario: Usuario | None = None,
+    horizonte: str = HORIZONTE_POR_DEFECTO,
 ) -> Simulacion:
-    """Corre el Monte Carlo y guarda la simulación y su predicción."""
+    """Corre el Monte Carlo y guarda la simulación y su predicción.
+
+    En los horizontes cortos `plazo_anios` se ignora: el plazo guardado es meses / 12.
+    Lanza `ErrorSimulacion` 503 si el horizonte corto no tiene modelos cargados.
+    """
+    if horizonte == HORIZONTE_POR_DEFECTO and plazo_anios is None:
+        raise ErrorSimulacion("`plazo_anios` es obligatorio con el horizonte largo_12m.", 422)
     try:
-        salida = simular(monto, plazo_anios, clave, settings=settings, contexto=contexto)
+        salida = simular(
+            monto,
+            plazo_anios or 1.0,  # se ignora en corto
+            clave,
+            settings=settings,
+            contexto=contexto,
+            horizonte=horizonte,
+        )
+    except HorizonteNoDisponibleError as exc:
+        raise ErrorSimulacion(MENSAJE_CORTO_NO_DISPONIBLE, 503) from exc
     except (ValueError, KeyError) as exc:
         raise ErrorSimulacion(f"No se pudo simular {clave}: {exc}", 422) from exc
     salida = _limpiar(salida)
+    plazo = float(salida["plazo_anios"])
+    salida.setdefault("horizonte", horizonte)
+    salida.setdefault("plazo_meses", 12.0 * plazo)
     sim = Simulacion(
         id=uuid.uuid4(),
         usuario_id=usuario.id if usuario else None,
         instrumento_id=instrumento_id,
         monto=round(monto, 2),
-        plazo_anios=float(plazo_anios),
+        plazo_anios=plazo,
+        horizonte=horizonte,
         version_modelo=salida.get("version_modelo"),
         resultado=salida,
     )
@@ -100,6 +126,8 @@ def a_respuesta(sim: Simulacion) -> dict[str, Any]:
         "instrumento": r.get("instrumento") or sim.instrumento.clave,
         "monto": float(sim.monto),
         "plazo_anios": sim.plazo_anios,
+        "horizonte": sim.horizonte or r.get("horizonte") or HORIZONTE_POR_DEFECTO,
+        "plazo_meses": r.get("plazo_meses", 12.0 * sim.plazo_anios),
         "p10": pred.p10 if pred else r["p10"],
         "p50": pred.p50 if pred else r["p50"],
         "p90": pred.p90 if pred else r["p90"],

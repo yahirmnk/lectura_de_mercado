@@ -92,3 +92,16 @@ def test_figuras_se_construyen() -> None:
     assert g.kmeans_metricas(f.kmeans_df(m["kmeans"]["metricas_por_k"], 2, 6), 3).data
     assert g.shap_barras(m["shap_top"], 5).data
     assert g.cobertura(m["metricas_test"]["modelo"]["global"], {}).data
+
+
+def test_plazo_y_eje_por_horizonte() -> None:
+    largo = {"plazo_anios": 5.0}
+    tres = {"horizonte": "corto_3m", "plazo_meses": 3, "plazo_anios": 0.25}
+    uno = {"horizonte": "corto_1m", "plazo_anios": 1 / 12}  # sin plazo_meses
+    assert f.plazo_simulacion(largo) == "5 años" and not f.es_corto(largo)
+    assert f.plazo_simulacion(tres) == "3 meses" and f.es_corto(tres)
+    assert f.plazo_simulacion(uno) == "1 mes"
+    assert f.eje_tiempo(largo) == (1.0, "Años")
+    assert f.eje_tiempo(tres) == (12.0, "Meses")
+    assert f.eje_tiempo(uno) == (52.0, "Semanas")
+    assert "3 meses (corto plazo)" in f.etiqueta_simulacion({**tres, "instrumento": "SPY"})

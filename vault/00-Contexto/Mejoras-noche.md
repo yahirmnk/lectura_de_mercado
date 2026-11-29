@@ -29,9 +29,9 @@ rama: mejoras
   - `uv run python -m ml.train_corto` → `models/corto-v1/` (validación y test una vez)
   - `uv run python -m ml.train_corto --produccion` → `models/corto-v1-prod/`
 - [ ] Comparación contra el baseline en test: pendiente del entrenamiento. Solo hay una validación de depuración con 2 trials, no concluyente: 1m ≈ 4 % mejor que el baseline; 3m ≈ empate.
-- [ ] API: parámetro de horizonte en `POST /simulaciones`
-- [ ] Simulador: selector de horizonte
-- [x] pytest (153) y ruff en verde
+- [x] API: `horizonte` en `POST /simulaciones` (503 si no hay modelos cortos), `GET /simulaciones/horizontes`, `/salud` con `horizontes_disponibles` y migración `b3d1e7c2a4f5` aplicada
+- [x] Simulador, Comparador y Asistente: selector de horizonte. Los horizontes cortos aparecen como "próximamente" mientras no haya modelos, con una nota amable y sin errores. Pruebas de la app en verde (frontend-dev, sin commit todavía).
+- [x] pytest (189) y ruff en verde; commit de API e interfaz
 - [ ] EXP: pendiente de métricas reales
 
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)

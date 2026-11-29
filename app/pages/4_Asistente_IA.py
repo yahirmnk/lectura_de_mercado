@@ -7,11 +7,13 @@ import streamlit as st
 from app.components import api
 from app.components.formato import (
     dinero,
+    es_corto,
     etiqueta_instrumento,
     etiqueta_simulacion,
     markdown_seguro,
     pct,
     pct_flecha,
+    plazo_simulacion,
 )
 from app.components.pagina import cargar, iniciar
 from app.components.theme import aviso, insignia, kpi, nota, seccion
@@ -93,6 +95,15 @@ moneda = "MXN" if sim.get("tasa_anual_pct") is not None else "USD"
 rt = sim.get("rendimiento_total") or {}
 
 seccion("Resultado que se explica")
+st.markdown(
+    insignia(
+        f"Horizonte corto · {plazo_simulacion(sim)}"
+        if es_corto(sim)
+        else f"Horizonte largo · {plazo_simulacion(sim)}",
+        "aviso" if es_corto(sim) else "acento",
+    ),
+    unsafe_allow_html=True,
+)
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     kpi(

@@ -6,7 +6,12 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from app.components.formato import COBERTURA_NOMINAL, curva_inflacion, trayectorias_df
+from app.components.formato import (
+    COBERTURA_NOMINAL,
+    curva_inflacion,
+    eje_tiempo,
+    trayectorias_df,
+)
 from app.components.theme import COLORES, estilo_figura
 
 COLOR_PERFIL = {
@@ -34,8 +39,15 @@ def abanico(
     mostrar_muestras: bool = False,
     moneda: str = "USD",
 ) -> go.Figure:
-    """Abanico P10–P90 en el tiempo con la mediana, el monto, la inflación y CETES."""
+    """Abanico P10–P90 en el tiempo con la mediana, el monto, la inflación y CETES.
+
+    El eje X va en años (largo plazo), meses (3 meses) o semanas (1 mes); `t` de la API
+    siempre viene en años.
+    """
     df = trayectorias_df(sim)
+    factor, titulo_x = eje_tiempo(sim)
+    anios = list(df["t"])  # la inflación se calcula en años
+    df["t"] = df["t"] * factor
     fig = go.Figure()
     if mostrar_muestras:
         for i, tray in enumerate((sim.get("trayectorias") or {}).get("muestras", [])[:30]):
@@ -91,7 +103,7 @@ def abanico(
             hovertemplate="%{y:$,.0f}",
         )
     )
-    curva = curva_inflacion(float(sim["monto"]), inflacion_anual, list(df["t"]))
+    curva = curva_inflacion(float(sim["monto"]), inflacion_anual, anios)
     if curva is not None:
         fig.add_trace(
             go.Scatter(
@@ -105,6 +117,7 @@ def abanico(
         )
     if comparacion is not None:
         dc = trayectorias_df(comparacion)
+        dc["t"] = dc["t"] * factor
         fig.add_trace(
             go.Scatter(
                 x=dc["t"],
@@ -122,7 +135,8 @@ def abanico(
         annotation_text="Monto inicial",
         annotation_font_color=COLORES["tenue"],
     )
-    fig.update_xaxes(title="Años", dtick=1 if len(df) <= 12 else None)
+    dtick = 1 if (factor != 1.0 or len(df) <= 12) else None
+    fig.update_xaxes(title=titulo_x, dtick=dtick)
     fig.update_yaxes(title=f"Valor ({moneda})", tickprefix="$", tickformat=",.0f")
     return estilo_figura(fig, 470)
 

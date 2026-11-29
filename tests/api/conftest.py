@@ -16,7 +16,7 @@ from api.services.estado import EstadoModelos
 from api.services.seed import sembrar
 from core.config import Settings, get_settings
 from core.db import get_db
-from ml.montecarlo import ContextoMC
+from ml.montecarlo import ContextoCorto, ContextoMC
 
 METRICAS_MODELO = {
     "n": 100,
@@ -102,6 +102,28 @@ def contexto_falso() -> ContextoMC:
     )
 
 
+def contexto_falso_con_cortos() -> ContextoMC:
+    """Contexto falso con los horizontes cortos de 1 y 3 meses cargados."""
+    ctx = contexto_falso()
+    for clave, meses, dias, escala in (("corto_1m", 1, 21, 0.3), ("corto_3m", 3, 63, 0.5)):
+        ctx.cortos[clave] = ContextoCorto(
+            horizonte=clave,
+            dias=dias,
+            meses=meses,
+            cuantiles_modelo={
+                i: {"q10": -0.12 * escala, "q50": 0.02 * escala, "q90": 0.13 * escala}
+                for i in ("^GSPC", "^IXIC")
+            },
+            cuantiles_base={
+                i: {"q10": -0.13 * escala, "q50": 0.025 * escala, "q90": 0.14 * escala}
+                for i in ("^GSPC", "^IXIC")
+            },
+            fechas_condiciones={"^GSPC": "2026-11-27", "^IXIC": "2026-11-27"},
+            version="corto-v1-prod",
+        )
+    return ctx
+
+
 def escribir_perfiles(directorio: Path) -> None:
     """CSV de perfiles de riesgo sintético en `directorio/perfiles_riesgo.csv`."""
     directorio.mkdir(parents=True, exist_ok=True)
@@ -185,6 +207,18 @@ def client(
 ) -> Iterator[TestClient]:
     """Cliente con modelo (contexto falso) y BD SQLite sembrada."""
     estado = EstadoModelos(contexto=contexto_falso(), metadata=metadata_falsa())
+    _montar(monkeypatch, settings_api, sesiones, estado)
+    with TestClient(api_main.app) as c:
+        yield c
+    api_main.app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client_con_cortos(
+    monkeypatch: pytest.MonkeyPatch, settings_api: Settings, sesiones: sessionmaker[Session]
+) -> Iterator[TestClient]:
+    """Cliente con contexto falso que incluye los horizontes cortos."""
+    estado = EstadoModelos(contexto=contexto_falso_con_cortos(), metadata=metadata_falsa())
     _montar(monkeypatch, settings_api, sesiones, estado)
     with TestClient(api_main.app) as c:
         yield c

@@ -1,4 +1,8 @@
-"""Comparador: varios instrumentos lado a lado y mapa riesgo-rendimiento (K-Means)."""
+"""Comparador: varios instrumentos lado a lado y mapa riesgo-rendimiento (K-Means).
+
+Admite el mismo horizonte que el Simulador (largo o corto plazo); un horizonte corto no
+disponible se muestra con una nota amable.
+"""
 
 import streamlit as st
 
@@ -7,13 +11,14 @@ from app.components.formato import (
     PERFILES,
     dinero,
     filtrar_instrumentos,
+    meses_texto,
     pct,
     pct_flecha,
     plazo_texto,
     resumen_simulaciones,
 )
 from app.components.graficas import composicion_perfiles, mapa_riesgo, rango_escenarios
-from app.components.pagina import cargar, iniciar
+from app.components.pagina import cargar, detener_con_error, iniciar
 from app.components.theme import aviso, kpi, nota, seccion
 
 TIPOS = {"indice": "Índice", "etf": "ETF", "bancario": "Bancario"}
@@ -56,6 +61,33 @@ claves_disp = [i["clave"] for i in disponibles]
 estado = st.session_state.setdefault(
     "comparador", {"monto": 10_000.0, "plazo": 5.0, "instrumentos": PREDETERMINADOS}
 )
+estado.setdefault("horizonte", api.HORIZONTE_LARGO)
+horizontes = {h["clave"]: h for h in api.horizontes()}
+if estado["horizonte"] not in horizontes:
+    estado["horizonte"] = api.HORIZONTE_LARGO
+if "horizonte_comparador" not in st.session_state:  # restaura la elección al volver
+    st.session_state["horizonte_comparador"] = estado["horizonte"]
+horizonte = st.radio(
+    "Horizonte de la proyección",
+    list(horizontes),
+    key="horizonte_comparador",
+    horizontal=True,
+    format_func=lambda c: (
+        horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
+    ),
+)
+estado["horizonte"] = horizonte
+info_h = horizontes[horizonte]
+corto = horizonte != api.HORIZONTE_LARGO
+corto_no_disponible = not info_h["disponible"]
+if corto_no_disponible:
+    nota(
+        f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Mientras tanto, la comparación usa el largo plazo.",
+        "info",
+        f"{info_h['etiqueta']} · aún no disponible",
+    )
+    horizonte, corto = api.HORIZONTE_LARGO, False
+
 with st.form("form_comparador", border=False):
     f1, f2, f3, f4 = st.columns([2.6, 1.2, 1.5, 0.9], vertical_alignment="bottom")
     with f1:
@@ -71,7 +103,16 @@ with st.form("form_comparador", border=False):
             "Monto", 100.0, 100_000_000.0, float(estado["monto"]), 1_000.0, format="%.0f"
         )
     with f3:
-        plazo = st.slider("Plazo (años)", 1.0, 30.0, float(estado["plazo"]), 0.5, format="%.1f")
+        if corto:
+            st.text_input(
+                "Plazo (fijo en corto plazo)",
+                value=meses_texto(info_h["meses"]),
+                disabled=True,
+                key=f"plazo_fijo_comp_{horizonte}",
+            )
+            plazo = float(estado["plazo"])
+        else:
+            plazo = st.slider("Plazo (años)", 1.0, 30.0, float(estado["plazo"]), 0.5, format="%.1f")
     with f4:
         enviado = st.form_submit_button("▶ Comparar", width="stretch")
 if enviado:
@@ -82,9 +123,28 @@ if not seleccion:
     nota("Elige al menos un instrumento y presiona «Comparar».", "info")
 else:
     with st.spinner("Simulando escenarios de cada instrumento…"):
-        sims = [
-            cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], c) for c in seleccion
-        ]
+        if corto:
+            try:
+                sims = [
+                    api.simular_en_sesion(estado["monto"], estado["plazo"], c, horizonte)
+                    for c in seleccion
+                ]
+            except api.ErrorAPI as exc:
+                if exc.codigo is None:
+                    detener_con_error(exc.mensaje)
+                nota(
+                    f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Por ahora el servicio no pudo calcular "
+                    f"«{info_h['etiqueta']}»; prueba con el largo plazo.",
+                    "info",
+                    "Corto plazo · aún no disponible",
+                )
+                aviso()
+                st.stop()
+        else:
+            sims = [
+                cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], c)
+                for c in seleccion
+            ]
     llave = {
         "Central (P50)": lambda s: -(s.get("rendimiento_total") or {}).get("p50", 0),
         "Probabilidad de pérdida": lambda s: s["prob_perdida"],
@@ -92,7 +152,11 @@ else:
     }[orden]
     sims = sorted(sims, key=llave)
 
-    seccion(f"Lado a lado · monto {estado['monto']:,.0f} · {plazo_texto(float(estado['plazo']))}")
+    plazo_txt = meses_texto(info_h["meses"]) if corto else plazo_texto(float(estado["plazo"]))
+    seccion(
+        f"Lado a lado · monto {estado['monto']:,.0f} · {plazo_txt}"
+        + (" · corto plazo" if corto else "")
+    )
     columnas = st.columns(len(sims))
     for col, s in zip(columnas, sims, strict=True):
         moneda = por_clave.get(s["instrumento"], {}).get("moneda", "USD")

@@ -83,6 +83,42 @@ def plazo_texto(anios: float) -> str:
     return f"{valor} año" if anios == 1 else f"{valor} años"
 
 
+def meses_texto(meses: int | float) -> str:
+    """'1 mes', '3 meses'."""
+    valor = f"{meses:g}"
+    return f"{valor} mes" if meses == 1 else f"{valor} meses"
+
+
+def es_corto(sim: dict[str, Any]) -> bool:
+    """True si la simulación es de un horizonte corto (1 o 3 meses)."""
+    return str(sim.get("horizonte") or "largo_12m").startswith("corto")
+
+
+def plazo_simulacion(sim: dict[str, Any]) -> str:
+    """Plazo legible de una simulación: '3 meses' en corto plazo, '5 años' en largo."""
+    if es_corto(sim):
+        meses = sim.get("plazo_meses")
+        if not es_numero(meses):
+            meses = round(float(sim.get("plazo_anios") or 0) * 12)
+        return meses_texto(meses)
+    return plazo_texto(float(sim.get("plazo_anios") or 0))
+
+
+def eje_tiempo(sim: dict[str, Any]) -> tuple[float, str]:
+    """Factor para convertir `trayectorias.t` (años) y título del eje X del abanico.
+
+    Largo plazo → años; 3 meses → meses; 1 mes → semanas.
+    """
+    if not es_corto(sim):
+        return 1.0, "Años"
+    meses = sim.get("plazo_meses")
+    if not es_numero(meses):
+        meses = round(float(sim.get("plazo_anios") or 0) * 12)
+    if meses <= 1:
+        return 52.0, "Semanas"
+    return 12.0, "Meses"
+
+
 def valor_inflacion(
     monto: float, inflacion_anual: float | None, plazo_anios: float
 ) -> float | None:
@@ -239,9 +275,10 @@ def markdown_seguro(texto: str) -> str:
 
 
 def etiqueta_simulacion(sim: dict[str, Any]) -> str:
-    """'SPY · 10,000 USD · 5 años · id 3f2b8c1e'."""
+    """'SPY · 10,000 USD · 5 años · id 3f2b8c1e' (o '3 meses (corto plazo)')."""
     moneda = "MXN" if sim.get("tasa_anual_pct") is not None else "USD"
     return (
         f"{sim.get('instrumento')} · {float(sim.get('monto', 0)):,.0f} {moneda} · "
-        f"{plazo_texto(float(sim.get('plazo_anios', 0)))} · id {str(sim.get('id', ''))[:8]}"
+        f"{plazo_simulacion(sim)}{' (corto plazo)' if es_corto(sim) else ''} · "
+        f"id {str(sim.get('id', ''))[:8]}"
     )

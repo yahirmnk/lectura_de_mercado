@@ -29,6 +29,8 @@ CAMPOS_PROMPT = (
     "indice",
     "monto",
     "plazo_anios",
+    "horizonte",
+    "plazo_meses",
     "p10",
     "p50",
     "p90",
@@ -62,6 +64,9 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings) -> str:
     perdida = float(resultado["prob_perdida"])
     anual = resultado.get("rendimiento_anualizado_p50")
     plazo_txt = f"{plazo:g} año" + ("" if plazo == 1 else "s")
+    if str(resultado.get("horizonte", "largo_12m")).startswith("corto"):
+        meses = round(float(resultado.get("plazo_meses") or plazo * 12))
+        plazo_txt = f"{meses} mes" + ("" if meses == 1 else "es")
     partes = [
         f"Si inviertes {_dinero(monto, m)} en {resultado['instrumento']} durante {plazo_txt}, "
         "el simulador no da una cifra exacta sino un rango de escenarios posibles.",
