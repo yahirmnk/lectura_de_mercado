@@ -32,6 +32,32 @@ class Settings(BaseSettings):
     etl_start_date: str = "1985-01-01"  # inicio de consulta para Banxico y FRED
     yf_tickers: list[str] = ["^GSPC", "^IXIC", "SPY", "QQQ", "VOO"]
     yf_vix_ticker: str = "^VIX"
+    # Acciones individuales (Mejora 2). Lista aparte de `yf_tickers` para no alterar a
+    # quienes ya iteran `yf_tickers` (K-Means, Inicio). Precios ajustados (auto_adjust).
+    yf_acciones: list[str] = ["MSFT", "NVDA", "WALMEX.MX"]
+    # Metadatos por ticker para las capas de arriba. Sin entrada: `moneda_ticker` -> USD.
+    ticker_moneda: dict[str, str] = {
+        "^GSPC": "USD",
+        "^IXIC": "USD",
+        "SPY": "USD",
+        "QQQ": "USD",
+        "VOO": "USD",
+        "^VIX": "USD",
+        "MSFT": "USD",
+        "NVDA": "USD",
+        "WALMEX.MX": "MXN",  # cotiza en la BMV
+    }
+    ticker_tipo: dict[str, str] = {
+        "^GSPC": "indice",
+        "^IXIC": "indice",
+        "SPY": "etf",
+        "QQQ": "etf",
+        "VOO": "etf",
+        "^VIX": "volatilidad",
+        "MSFT": "accion",
+        "NVDA": "accion",
+        "WALMEX.MX": "accion",
+    }
     banxico_base_url: str = "https://www.banxico.org.mx/SieAPIRest/service/v1"
     # id de serie SIE -> nombre de columna
     banxico_series: dict[str, str] = {
@@ -61,6 +87,13 @@ class Settings(BaseSettings):
     target_horizons: list[int] = [21, 63, 126, 252]
     # Variables relativas entre índices (correlación/beta 63d, momentum relativo): ticker -> par.
     etl_pares_cruzados: dict[str, str] = {"^GSPC": "^IXIC", "^IXIC": "^GSPC"}
+    # Referencia de mercado de cada acción para las mismas columnas cruzadas. WALMEX.MX
+    # también usa ^GSPC: el ETL no tiene índice mexicano (cálculo en moneda local).
+    etl_referencia_acciones: dict[str, str] = {
+        "MSFT": "^GSPC",
+        "NVDA": "^GSPC",
+        "WALMEX.MX": "^GSPC",
+    }
 
     # --- ML: modelo supervisado (LightGBM cuantílico) ---
     models_dir: str = "models"
@@ -178,6 +211,19 @@ class Settings(BaseSettings):
     api_plazo_min_anios: float = 1.0
     api_plazo_max_anios: float = 30.0
     api_cors_origins: list[str] = ["http://localhost:8501", "http://127.0.0.1:8501"]
+
+    @property
+    def etl_tickers_features(self) -> list[str]:
+        """Tickers con tabla de variables y targets: índices/ETFs y luego acciones."""
+        return [*self.yf_tickers, *[t for t in self.yf_acciones if t not in self.yf_tickers]]
+
+    def moneda_ticker(self, ticker: str) -> str:
+        """Moneda de cotización de un ticker (USD si no está en `ticker_moneda`)."""
+        return self.ticker_moneda.get(ticker, "USD")
+
+    def tipo_ticker(self, ticker: str) -> str:
+        """Tipo de instrumento: indice, etf, accion o volatilidad ('desconocido' si falta)."""
+        return self.ticker_tipo.get(ticker, "desconocido")
 
     @property
     def database_url(self) -> str:

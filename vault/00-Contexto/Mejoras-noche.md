@@ -35,10 +35,10 @@ rama: mejoras
 - [ ] EXP: pendiente de métricas reales
 
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)
-- [ ] ETL: los 3 tickers (WALMEX en MXN, precios ajustados)
+- [x] ETL: MSFT, NVDA y WALMEX.MX (MXN) con las 49 columnas de features y targets. Se descartan 49 días sin operación de WALMEX. Índices y ETFs byte-idénticos. 198 pruebas en verde.
 - [ ] Modelo: incluirlos (decidir con validación cómo: modelo propio o apilado)
 - [ ] Simulador, Comparador y K-Means
-- [ ] Sesgo de supervivencia documentado en el vault y como nota visible en la interfaz
+- [ ] Sesgo de supervivencia: nota en el vault ✔ ([[Sesgo-de-supervivencia]]); falta la nota visible en la interfaz
 - [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit
 
 ## Mejora 3 · Backtest de estrategia cuantitativa

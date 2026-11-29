@@ -94,8 +94,11 @@ def build_technical_features(close: pd.Series) -> pd.DataFrame:
 def add_cross_index_features(
     tablas: dict[str, pd.DataFrame], pares: dict[str, str], ventana: int = 63
 ) -> dict[str, pd.DataFrame]:
-    """Variables relativas al otro índice: correlación y beta móviles y momentum relativo.
+    """Variables relativas a otra serie: correlación y beta móviles y momentum relativo.
 
+    Entre índices el par es el otro índice (^GSPC <-> ^IXIC); para las acciones es su
+    referencia de mercado (`etl_referencia_acciones`, ^GSPC). Cada ticker se calcula de
+    forma independiente: agregar pares nuevos no cambia las columnas de los existentes.
     Para cada `ticker -> par` se alinean los log-rendimientos diarios por fecha (solo
     fechas comunes, sin rellenar) y se usan ventanas que terminan en t. Si falta el par,
     las columnas quedan en NaN.
@@ -130,6 +133,11 @@ def add_cross_index_features(
         targets = [c for c in destino.columns if c.startswith(PREFIJO_TARGET)]
         salida[ticker] = destino[[c for c in destino.columns if c not in targets] + targets]
     return salida
+
+
+def pares_cruzados(settings: Settings) -> dict[str, str]:
+    """Pares para `add_cross_index_features`: índices entre sí y acciones contra referencia."""
+    return {**settings.etl_pares_cruzados, **settings.etl_referencia_acciones}
 
 
 def build_targets(close: pd.Series, horizontes: list[int]) -> pd.DataFrame:

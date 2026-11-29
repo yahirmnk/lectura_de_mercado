@@ -5,6 +5,10 @@ Criterios (ver también `vault/03-CRISP-DM/3-Preparacion-de-datos.md`):
 - Duplicados de fecha: se conserva la última observación publicada.
 - Mercado: filas sin `close` (o con `close` <= 0) se descartan; `open/high/low` nulos se
   rellenan con el `close` del mismo día (no usa información futura).
+- Acciones (`descartar_volumen_cero=True`): las filas con volumen 0 se descartan. En
+  WALMEX.MX son días feriados o sin operación en la BMV que el proveedor rellena con el
+  precio anterior; conservarlas mete rendimientos de 0 % falsos y desfasa las ventanas.
+  A los índices NO se les aplica (el volumen histórico del S&P 500 viene en 0).
 - Macro: "N/E", vacíos y valores fuera de rango físico se vuelven nulos y se descartan;
   la serie se alinea después con *as-of* (último valor publicado), nunca con interpolación.
 - Atípicos: se MARCAN con una regla robusta que usa solo la ventana pasada (mediana/MAD
@@ -43,8 +47,14 @@ def parse_numero_banxico(valores: pd.Series) -> pd.Series:
     return pd.to_numeric(texto, errors="coerce").astype("float64")
 
 
-def clean_market(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Limpia precios diarios de yfinance. Devuelve (datos, reporte)."""
+def clean_market(
+    raw: pd.DataFrame, descartar_volumen_cero: bool = False
+) -> tuple[pd.DataFrame, dict]:
+    """Limpia precios diarios de yfinance. Devuelve (datos, reporte).
+
+    Con `descartar_volumen_cero` (acciones) se quitan los días sin operación (volumen 0);
+    sus fechas quedan en `reporte["fechas_sin_operacion"]`.
+    """
     df = raw.copy()
     columnas = [c for c in COLUMNAS_PRECIO if c in df.columns]
     nulos_antes = int(df[columnas].isna().sum().sum())
@@ -60,6 +70,11 @@ def clean_market(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     n = len(df)
     df = df.dropna(subset=["close"])
     descartadas = n - len(df)
+    sin_operacion: list[str] = []
+    if descartar_volumen_cero and "volume" in df.columns:
+        mascara = df["volume"] == 0
+        sin_operacion = df.loc[mascara, "fecha"].dt.strftime("%Y-%m-%d").tolist()
+        df = df[~mascara]
     for col in ("open", "high", "low"):
         if col in df.columns:
             df[col] = df[col].fillna(df["close"])
@@ -70,7 +85,10 @@ def clean_market(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         "nulos_despues": int(df.isna().sum().sum()),
         "duplicados": duplicados,
         "filas_descartadas": descartadas,
-        "tratamiento": "drop filas sin close; open/high/low <- close del día",
+        "sin_operacion": len(sin_operacion),
+        "fechas_sin_operacion": sin_operacion,
+        "tratamiento": "drop filas sin close; open/high/low <- close del día"
+        + ("; drop volumen 0 (sin operación)" if descartar_volumen_cero else ""),
     }
     return df, reporte
 

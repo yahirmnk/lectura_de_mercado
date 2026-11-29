@@ -22,6 +22,7 @@ from etl.features import (
     build_features,
     build_macro_disponible,
     columnas_explicativas,
+    pares_cruzados,
 )
 from etl.load import load_parquet, load_to_s3, nombre_archivo
 
@@ -44,6 +45,7 @@ def _fila_resumen(
         "nulos_despues": reporte.get("nulos_despues"),
         "duplicados": reporte.get("duplicados"),
         "descartadas": reporte.get("filas_descartadas"),
+        "sin_operacion": reporte.get("sin_operacion"),
         "estado": reporte.get("estado", "ok"),
         "error": reporte.get("error", ""),
     }
@@ -71,6 +73,13 @@ def _procesar_serie(
         crudo = extraer()
         load_parquet(crudo, dirs["raw"] / fuente / f"{nombre_archivo(serie)}.parquet")
         limpio, reporte = limpiar(crudo)
+        if reporte.get("sin_operacion"):
+            logger.info(
+                "%s: %d días sin operación (volumen 0) descartados: %s",
+                serie,
+                reporte["sin_operacion"],
+                ", ".join(reporte.get("fechas_sin_operacion", [])),
+            )
         load_parquet(limpio, dirs["processed"] / "series" / f"{nombre_archivo(nombre)}.parquet")
         return limpio, _fila_resumen(fuente, serie, nombre, limpio, reporte)
     except Exception as error:  # noqa: BLE001 - una fuente caída no detiene el pipeline
@@ -80,8 +89,15 @@ def _procesar_serie(
         return None, fila
 
 
-def resumen_features(tablas: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Resumen de la tabla de variables por instrumento (nulos por calentamiento, etc.)."""
+def resumen_features(
+    tablas: dict[str, pd.DataFrame], settings: Settings | None = None
+) -> pd.DataFrame:
+    """Resumen de la tabla de variables por instrumento (nulos por calentamiento, etc.).
+
+    Incluye tipo de instrumento, moneda y número de rendimientos diarios marcados como
+    atípicos (`outlier_ret_1d`).
+    """
+    settings = settings or get_settings()
     filas = []
     for ticker, df in tablas.items():
         x = df[columnas_explicativas(df)]
@@ -89,6 +105,8 @@ def resumen_features(tablas: dict[str, pd.DataFrame]) -> pd.DataFrame:
         filas.append(
             {
                 "ticker": ticker,
+                "tipo": settings.tipo_ticker(ticker),
+                "moneda": settings.moneda_ticker(ticker),
                 "filas": len(df),
                 "fecha_min": df.index.min().date(),
                 "fecha_max": df.index.max().date(),
@@ -98,6 +116,7 @@ def resumen_features(tablas: dict[str, pd.DataFrame]) -> pd.DataFrame:
                 else 0,
                 "nulos_X": int(x.isna().sum().sum()),
                 "nulos_targets": int(targets.isna().sum().sum()),
+                "atipicos_ret_1d": int(df["outlier_ret_1d"].sum()) if "outlier_ret_1d" in df else 0,
             }
         )
     return pd.DataFrame(filas)
@@ -111,15 +130,17 @@ def run_pipeline(settings: Settings | None = None) -> dict[str, pd.DataFrame]:
     filas: list[dict] = []
     secretos = [settings.banxico_token, settings.fred_api_key]
 
-    # 1) Mercado
+    # 1) Mercado (índices/ETFs, acciones y VIX). A las acciones se les quitan los días
+    # sin operación (volumen 0), ver `clean_market`.
     precios: dict[str, pd.DataFrame] = {}
-    for ticker in [*settings.yf_tickers, settings.yf_vix_ticker]:
+    for ticker in [*settings.etl_tickers_features, settings.yf_vix_ticker]:
+        es_accion = settings.tipo_ticker(ticker) == "accion"
         limpio, fila = _procesar_serie(
             "yfinance",
             ticker,
             ticker,
             lambda t=ticker: extract_yfinance(t, settings),
-            clean_market,
+            lambda crudo, a=es_accion: clean_market(crudo, descartar_volumen_cero=a),
             dirs,
             secretos,
         )
@@ -161,19 +182,21 @@ def run_pipeline(settings: Settings | None = None) -> dict[str, pd.DataFrame]:
     macro_disp = build_macro_disponible(macro, None if vix is None else vix["close"], settings)
     load_parquet(macro_disp, dirs["processed"] / "macro_disponible.parquet")
     tablas: dict[str, pd.DataFrame] = {}
-    for ticker in settings.yf_tickers:
+    for ticker in settings.etl_tickers_features:
         if ticker not in precios:
             continue
+        # Macro as-of hacia atrás sobre el calendario propio (BMV para WALMEX.MX).
         tablas[ticker] = build_features(precios[ticker], macro_disp, settings, ticker=ticker)
-    # Variables relativas entre índices (correlación/beta móviles, momentum relativo).
-    tablas = add_cross_index_features(tablas, settings.etl_pares_cruzados)
+    # Variables relativas (correlación/beta móviles, momentum relativo): índices entre sí
+    # y acciones contra su referencia de mercado (^GSPC).
+    tablas = add_cross_index_features(tablas, pares_cruzados(settings))
     for ticker, tabla in tablas.items():
         load_parquet(tabla, dirs["processed"] / "features" / f"{nombre_archivo(ticker)}.parquet")
     if tablas:
         load_parquet(pd.concat(tablas.values()), dirs["processed"] / "features_all.parquet")
 
     resumen_series = pd.DataFrame(filas)
-    resumen_feat = resumen_features(tablas)
+    resumen_feat = resumen_features(tablas, settings)
     dirs["processed"].mkdir(parents=True, exist_ok=True)
     resumen_series.to_csv(dirs["processed"] / "etl_resumen.csv", index=False)
     resumen_feat.to_csv(dirs["processed"] / "etl_resumen_features.csv", index=False)
