@@ -19,7 +19,7 @@ rama: mejoras
 - [x] Tarea `ProyectaIA-reanudar` en el Programador de tareas, para el 29/11/2026 a las 04:40
 - [x] [[ADR-008 Regla de validacion tras usar el test]]
 - [x] Este archivo
-- [ ] Commit del paso 0
+- [x] Commit del paso 0
 
 ## Mejora 1 · Horizonte corto plazo (1 y 3 meses)
 - [ ] LightGBM cuantílico P10/P50/P90 para `target_ret_1m` y `target_ret_3m` (gap = horizonte, Optuna solo con walk-forward)
