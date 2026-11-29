@@ -57,3 +57,6 @@ Detalle de cada corrida en [[Resumen]] (05-Experimentos).
   - NVDA: se usa el baseline (pinball 0.1299).
   - WALMEX.MX: el modelo elegido pierde contra el baseline (0.0627 contra 0.0542), aunque cubre mejor (80 % contra 61 %).
 - Para el jurado: el **sesgo de supervivencia** hace optimistas las proyecciones de las acciones, sobre todo NVDA. Ver [[Sesgo-de-supervivencia]].
+
+## Backtest de estrategia (29 nov)
+- En test, la estrategia **empata** con comprar y mantener: el P10 nunca bajó del umbral de −13 %. En validación ganó por un solo episodio (2008-2009). El P10 sirve como filtro de estrés extremo, no como señal de *market timing*. Ver [[EXP-008-estrategia-v1]].

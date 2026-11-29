@@ -64,3 +64,4 @@ Cuantiles históricos expansivos (P10, P50 y P90) de `target_ret_12m` por índic
 ## Mejoras del 29 nov (rama `mejoras`)
 - **Horizonte corto (1 y 3 meses):** `ml/train_corto.py`, con conjuntos con variables técnicas elegidos por validación. ⛔ El entrenamiento real está pendiente de aprobación del usuario. Ver [[Mejoras-noche]].
 - **Acciones individuales:** baseline propio contra LightGBM apilado, elegido por acción con walk-forward → [[EXP-006-acciones-v1]]. K-Means con acciones (k = 6) → [[EXP-007-kmeans-con-acciones]].
+- **Backtest de estrategia** (índice si P10 a 1m > umbral, si no CETES): predicciones fuera de muestra con walk-forward expansivo y hiperparámetros fijos → [[EXP-008-estrategia-v1]].

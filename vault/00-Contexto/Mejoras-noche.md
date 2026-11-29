@@ -42,9 +42,9 @@ rama: mejoras
 - [x] pytest (249) y ruff en verde, EXP-006 y EXP-007, CRISP-DM, bitácora y commit
 
 ## Mejora 3 · Backtest de estrategia cuantitativa
-- [ ] Predicciones fuera de muestra (walk-forward) de P10 a 1 o 3 meses
-- [ ] Estrategia mensual: índice si P10 > umbral; si no, CETES. Umbral elegido solo con validación
-- [ ] Comparar contra comprar y mantener y contra 100 % CETES: rendimiento anualizado, volatilidad, Sharpe, caída máxima y número de operaciones, con costo de 0.1 % por operación
+- [x] Predicciones fuera de muestra de P10 (walk-forward expansivo, reentrenamiento cada 12 meses, 0 violaciones de look-ahead) → [[EXP-008-estrategia-v1]]
+- [x] Estrategia mensual: elegidos por validación 1m y P10 > −13 % (^GSPC)
+- [x] Comparar contra comprar y mantener y contra 100 % CETES: rendimiento anualizado, volatilidad, Sharpe, caída máxima y número de operaciones, con costo de 0.1 % por operación. Test: **empata** con comprar y mantener (+17.6 % anual en MXN); CETES +10.8 %
 - [ ] Página "Estrategia" en Streamlit con curva de capital y tabla de métricas
 - [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit
 

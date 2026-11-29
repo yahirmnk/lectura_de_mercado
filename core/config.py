@@ -183,6 +183,38 @@ class Settings(BaseSettings):
     ml_acciones_n_trials: int = 20  # trials de Optuna por cuantil (modelo apilado)
     ml_acciones_conjunto_base: str = "B"  # base de 12 m; se agregan técnicas e indicadores
 
+    # --- ML: backtest de estrategia cuantitativa (Mejora 3), ver ml/estrategia.py y ADR-008 ---
+    estrategia_version: str = "estrategia-v1"
+    estrategia_tickers: list[str] = ["^GSPC", "^IXIC"]  # el primero es el caso principal
+    estrategia_conjunto: str = "T"  # conjunto corto (B + técnicas) de `ml_corto_conjuntos`
+    estrategia_alpha: float = 0.1  # cuantil que se predice (P10)
+    estrategia_horizontes: dict[str, int] = {"1m": 21, "3m": 63}
+    estrategia_reentreno_meses: int = 12  # walk-forward expansivo: reentrena cada N meses
+    estrategia_min_filas_train: int = 1000
+    # Hiperparámetros FIJOS (sin Optuna), elegidos a priori: modelo pequeño y regularizado.
+    estrategia_hiperparametros: dict[str, float | int] = {
+        "n_estimators": 200,
+        "learning_rate": 0.03,
+        "num_leaves": 7,
+        "max_depth": 3,
+        "min_child_samples": 500,
+        "subsample": 0.5,
+        "colsample_bytree": 0.5,
+        "reg_lambda": 10.0,
+        "min_split_gain": 0.0,
+    }
+    estrategia_costo: float = 0.001  # 0.1 % por operación (cada cambio índice <-> CETES)
+    # Rejilla de umbrales sobre el P10 predicho (rendimiento simple del horizonte).
+    estrategia_umbrales: list[float] = [round(-0.15 + 0.005 * i, 3) for i in range(35)]
+    estrategia_suavizado: int = 3  # ventana (umbrales vecinos) para suavizar el Sharpe
+    estrategia_max_operaciones_anio: float = 4.0  # por encima se penaliza
+    estrategia_penalizacion_operacion: float = 0.1  # Sharpe restado por operación/año extra
+    # Validación: meses t -> t+1 con t >= inicio y t+1 <= fin. Test: meses completos dentro.
+    estrategia_validacion_inicio: str = "2004-12-31"
+    estrategia_validacion_fin: str = "2022-08-31"
+    estrategia_test_inicio: str = "2022-11-25"
+    estrategia_test_fin: str = "2025-11-25"
+
     # --- ML: K-Means de perfiles de riesgo ---
     kmeans_k_range: list[int] = [2, 3, 4, 5, 6]
     kmeans_k: int | None = None  # None = elección automática (silueta + DB + codo)

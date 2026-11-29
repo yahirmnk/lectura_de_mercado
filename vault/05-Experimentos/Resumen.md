@@ -12,6 +12,7 @@ tags: [experimentos]
 | [[EXP-005-lgbm-produccion-v2\|EXP-005]] | 2026-11-28 | LGBM cuantílico, set B, **producción v2** (todos los datos) | Sin validación propia (hiperparámetros de v1) | — | — | — | — | Métricas válidas: las de EXP-002 | **Sí (producción)** |
 | [[EXP-006-acciones-v1\|EXP-006]] | 2026-11-29 | Acciones: apilado (MSFT, WALMEX) / baseline (NVDA) | WF · pinball global 0.0813 contra 0.0773 del baseline | MSFT 0.189 | MSFT -0.10 | — | MSFT 0.92 | MSFT gana en test; WALMEX pierde | **Sí** |
 | [[EXP-007-kmeans-con-acciones\|EXP-007]] | 2026-11-29 | K-Means k=6 con acciones | Silueta 0.455 · DB 0.699 | — | — | — | — | Etiquetas cambian; revisar | Sí (acciones-v1-prod) |
+| [[EXP-008-estrategia-v1\|EXP-008]] | 2026-11-29 | Backtest: índice si P10(1m) > −13 %, si no CETES | WF expansivo · Sharpe MXN 0.46 contra 0.40 de comprar y mantener | — | — | — | — | Test: empata con comprar y mantener (nunca se activó) | Sí |
 
 Baseline en test (cuantiles históricos expansivos): RMSE 0.1195 · R² -1.41 · pinball P50 0.0508 · pinball media 0.0346 · cobertura 0.899. Las métricas de test están en escala log.
 
