@@ -36,7 +36,7 @@ rama: mejoras
 
 ## Mejora 2 · Acciones individuales (MSFT, NVDA, WALMEX.MX)
 - [x] ETL: MSFT, NVDA y WALMEX.MX (MXN) con las 49 columnas de features y targets. Se descartan 49 días sin operación de WALMEX. Índices y ETFs byte-idénticos. 198 pruebas en verde.
-- [ ] Modelo: incluirlos (decidir con validación cómo: modelo propio o apilado)
+- [x] Modelo: [[EXP-006-acciones-v1]]. Elegido por validación: MSFT modelo, NVDA baseline, WALMEX modelo. Test único: MSFT gana, WALMEX pierde. K-Means con k = 6 ([[EXP-007-kmeans-con-acciones]]): cambian las etiquetas, ⚠️ revisar.
 - [ ] Simulador, Comparador y K-Means
 - [ ] Sesgo de supervivencia: nota en el vault ✔ ([[Sesgo-de-supervivencia]]); falta la nota visible en la interfaz
 - [ ] pytest, ruff, EXP, CRISP-DM, bitácora y commit

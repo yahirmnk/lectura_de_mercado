@@ -116,12 +116,16 @@ def construir_observaciones(
     return obs.dropna(subset=VARIABLES).reset_index(drop=True)
 
 
-def cargar_observaciones(settings: Settings) -> pd.DataFrame:
-    """Lee las series limpias del ETL y arma la tabla instrumento-ventana."""
+def cargar_observaciones(settings: Settings, tickers: list[str] | None = None) -> pd.DataFrame:
+    """Lee las series limpias del ETL y arma la tabla instrumento-ventana.
+
+    `tickers` por defecto es `settings.yf_tickers` (índices y ETFs, como en v1/v2); con
+    acciones se pasa `[*yf_tickers, *yf_acciones]`.
+    """
     carpeta = Path(settings.data_dir) / "processed" / "series"
     precios = {
         t: pd.read_parquet(carpeta / f"{nombre_archivo(t)}.parquet")["close"]
-        for t in settings.yf_tickers
+        for t in (tickers or settings.yf_tickers)
     }
     cetes = pd.read_parquet(carpeta / "cetes28.parquet")["cetes28"]
     return construir_observaciones(precios, cetes, settings)

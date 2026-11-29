@@ -50,3 +50,10 @@ Detalle de cada corrida en [[Resumen]] (05-Experimentos).
 - Reentrenar con todos los datos para producción, conservando las métricas de test de `v1`.
 - Usar un P50 híbrido: el baseline como mediana y el modelo para las colas.
 - Agregar dividendos (índices *total return*) y el efecto del tipo de cambio MXN.
+
+## Acciones individuales (29 nov)
+- Test único ([[ADR-008 Regla de validacion tras usar el test]]):
+  - MSFT: el modelo supera a su baseline (pinball 0.0494 contra 0.0527).
+  - NVDA: se usa el baseline (pinball 0.1299).
+  - WALMEX.MX: el modelo elegido pierde contra el baseline (0.0627 contra 0.0542), aunque cubre mejor (80 % contra 61 %).
+- Para el jurado: el **sesgo de supervivencia** hace optimistas las proyecciones de las acciones, sobre todo NVDA. Ver [[Sesgo-de-supervivencia]].

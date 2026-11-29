@@ -174,6 +174,15 @@ class Settings(BaseSettings):
         "ret_rel_1m",
     ]
 
+    # --- ML: acciones individuales (Mejora 2), ver ml/train_acciones.py y ADR-008 ---
+    model_version_acciones: str = "acciones-v1"  # evaluado (validación + test una vez)
+    model_version_acciones_produccion: str = "acciones-v1-prod"  # todos los datos, servida
+    # Mismo periodo de test que v1 (12 m); purga = 252 fechas (más purga exacta por acción).
+    ml_acciones_test_inicio: str = "2022-11-25"
+    ml_acciones_test_fin: str = "2025-11-25"
+    ml_acciones_n_trials: int = 20  # trials de Optuna por cuantil (modelo apilado)
+    ml_acciones_conjunto_base: str = "B"  # base de 12 m; se agregan técnicas e indicadores
+
     # --- ML: K-Means de perfiles de riesgo ---
     kmeans_k_range: list[int] = [2, 3, 4, 5, 6]
     kmeans_k: int | None = None  # None = elección automática (silueta + DB + codo)
