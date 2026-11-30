@@ -10,7 +10,6 @@ import streamlit as st
 
 from app.components import api
 from app.components.formato import (
-    NOTA_SESGO_PREDETERMINADA,
     TIPOS,
     dinero,
     es_accion,
@@ -21,8 +20,10 @@ from app.components.formato import (
     meses_texto,
     moneda_simulacion,
     nombre_perfil,
+    nombre_tipo,
     pct,
     pct_flecha,
+    perfil_texto,
     perfiles_catalogo,
     plazo_texto,
     resumen_simulaciones,
@@ -35,13 +36,14 @@ from app.components.graficas import (
     mapa_riesgo,
     rango_escenarios,
 )
-from app.components.pagina import cargar, detener_con_error, iniciar
-from app.components.theme import aviso, kpi, nota, seccion
+from app.components.pagina import cargar, detener_con_error, filtros_laterales, iniciar
+from app.components.theme import aviso, grafica, kpi, nota, nota_servicio_es, seccion
+from app.i18n import nombre_instrumento, t
 
 PREDETERMINADOS = ["SPY", "QQQ", "CETES28"]
-TITULO_SESGO = "Acciones individuales · sesgo de supervivencia y riesgo concentrado"
+ORDENES = ("p50", "prob", "p10")
 
-iniciar("Comparador · mismos monto y plazo, distintos instrumentos")
+iniciar(t("comp.subtitulo"))
 catalogo_completo = cargar(api.instrumentos)
 catalogo = [i for i in catalogo_completo if instrumento_disponible(i)] or catalogo_completo
 no_disponibles = [i["clave"] for i in catalogo_completo if i not in catalogo]
@@ -49,32 +51,36 @@ por_clave = {i["clave"]: i for i in catalogo}
 
 # --- Filtros ---
 with st.sidebar:
-    st.markdown('<div class="pa-section">// Filtros · Comparador</div>', unsafe_allow_html=True)
+    filtros_laterales(t("comp.filtros"))
     perfiles = st.multiselect(
-        "Perfil de riesgo (K-Means)",
+        t("filtro.perfil"),
         perfiles_catalogo(catalogo),
         default=[],
         format_func=nombre_perfil,
-        placeholder="Todos los perfiles",
+        placeholder=t("filtro.perfil_todos"),
+        key="comp_perfiles",
     )
     tipos = st.multiselect(
-        "Tipo de instrumento",
-        [t for t in TIPOS if any(i.get("tipo") == t for i in catalogo)] or list(TIPOS),
+        t("filtro.tipo"),
+        [t_ for t_ in TIPOS if any(i.get("tipo") == t_ for i in catalogo)] or list(TIPOS),
         default=[],
-        format_func=lambda t: TIPOS.get(t, t),
-        placeholder="Todos los tipos",
+        format_func=nombre_tipo,
+        placeholder=t("filtro.tipo_todos"),
+        key="comp_tipos",
     )
     if no_disponibles:
-        st.caption(f"No disponibles por ahora: {', '.join(no_disponibles)}.")
+        st.caption(t("filtro.no_disponibles", claves=", ".join(no_disponibles)))
     orden = st.radio(
-        "Ordenar resultados por",
-        ["Central (P50)", "Probabilidad de pérdida", "Pesimista (P10)"],
+        t("comp.orden"),
+        ORDENES,
         index=0,
+        format_func=lambda o: t(f"comp.orden.{o}"),
+        key="comp_orden",
     )
 
 disponibles = filtrar_instrumentos(catalogo, perfiles, tipos)
 if not disponibles:
-    nota("Ningún instrumento cumple los filtros elegidos. Quita alguno para continuar.", "aviso")
+    nota(t("comp.ninguno"), "aviso")
     aviso()
     st.stop()
 claves_disp = [i["clave"] for i in disponibles]
@@ -89,12 +95,12 @@ if estado["horizonte"] not in horizontes:
 if "horizonte_comparador" not in st.session_state:  # restaura la elección al volver
     st.session_state["horizonte_comparador"] = estado["horizonte"]
 horizonte = st.radio(
-    "Horizonte de la proyección",
+    t("sim.horizonte"),
     list(horizontes),
     key="horizonte_comparador",
     horizontal=True,
     format_func=lambda c: (
-        horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
+        horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else t("sim.proximamente"))
     ),
 )
 estado["horizonte"] = horizonte
@@ -103,42 +109,49 @@ corto = horizonte != api.HORIZONTE_LARGO
 corto_no_disponible = not info_h["disponible"]
 if corto_no_disponible:
     nota(
-        f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Mientras tanto, la comparación usa el largo plazo.",
+        t("comp.corto_usa_largo", motivo=api.motivo_corto()),
         "info",
-        f"{info_h['etiqueta']} · aún no disponible",
+        t("sim.aun_no_disp", h=info_h["etiqueta"]),
     )
     horizonte, corto = api.HORIZONTE_LARGO, False
 
+
+def _etiqueta_opcion(c: str) -> str:
+    """'SPY · ETF que replica el S&P 500' (+ « · Acción individual» en acciones)."""
+    inst = por_clave[c]
+    extra = t("inst.sufijo_accion") if es_accion(inst) else ""
+    return f"{c} · {nombre_instrumento(inst.get('nombre', ''))}{extra}"
+
+
 with st.form("form_comparador", border=False):
-    f1, f2, f3, f4 = st.columns([2.6, 1.2, 1.5, 0.9], vertical_alignment="bottom")
+    f1, f2, f3, f4 = st.columns([2.6, 1.2, 1.5, 1], vertical_alignment="bottom")
     with f1:
         elegidos = st.multiselect(
-            "Instrumentos a comparar",
+            t("comp.instrumentos"),
             claves_disp,
             default=[c for c in estado["instrumentos"] if c in claves_disp] or claves_disp[:3],
-            format_func=lambda c: (
-                f"{c} · {por_clave[c].get('nombre', '')}"
-                + (" · Acción individual" if es_accion(por_clave[c]) else "")
-            ),
+            format_func=_etiqueta_opcion,
             max_selections=6,
         )
     with f2:
         monto = st.number_input(
-            "Monto", 100.0, 100_000_000.0, float(estado["monto"]), 1_000.0, format="%.0f"
+            t("comp.monto"), 100.0, 100_000_000.0, float(estado["monto"]), 1_000.0, format="%.0f"
         )
     with f3:
         if corto:
             st.text_input(
-                "Plazo (fijo en corto plazo)",
+                t("sim.plazo_fijo"),
                 value=meses_texto(info_h["meses"]),
                 disabled=True,
                 key=f"plazo_fijo_comp_{horizonte}",
             )
             plazo = float(estado["plazo"])
         else:
-            plazo = st.slider("Plazo (años)", 1.0, 30.0, float(estado["plazo"]), 0.5, format="%.1f")
+            plazo = st.slider(t("sim.plazo"), 1.0, 30.0, float(estado["plazo"]), 0.5, format="%.1f")
     with f4:
-        enviado = st.form_submit_button("▶ Comparar", width="stretch")
+        enviado = st.form_submit_button(
+            t("comp.comparar"), icon=":material/compare_arrows:", type="primary", width="stretch"
+        )
 if enviado:
     estado.update(monto=monto, plazo=plazo, instrumentos=elegidos)
 
@@ -147,18 +160,16 @@ if corto:  # las acciones solo tienen largo plazo: se omiten con una nota amable
     omitidas = [c for c in seleccion if not horizonte_permitido(por_clave.get(c), horizonte)]
     if omitidas:
         nota(
-            f"Las acciones individuales solo tienen proyección de largo plazo; se omiten de "
-            f"esta comparación de corto plazo: {', '.join(omitidas)}. Elige el largo plazo "
-            "para verlas junto a los demás instrumentos.",
+            t("comp.omitidas", claves=", ".join(omitidas)),
             "info",
-            "Acciones · solo largo plazo",
+            t("comp.omitidas_t"),
         )
         seleccion = [c for c in seleccion if c not in omitidas]
 acciones_sel = [c for c in seleccion if es_accion(por_clave.get(c))]
 if not seleccion:
-    nota("Elige al menos un instrumento y presiona «Comparar».", "info")
+    nota(t("comp.elige"), "info")
 else:
-    with st.spinner("Simulando escenarios de cada instrumento…"):
+    with st.spinner(t("comp.simulando")):
         if corto:
             try:
                 sims = [
@@ -169,10 +180,9 @@ else:
                 if exc.codigo is None:
                     detener_con_error(exc.mensaje)
                 nota(
-                    f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Por ahora el servicio no pudo calcular "
-                    f"«{info_h['etiqueta']}»; prueba con el largo plazo.",
+                    t("sim.corto_fallo", motivo=api.motivo_corto(), h=info_h["etiqueta"]),
                     "info",
-                    "Corto plazo · aún no disponible",
+                    t("sim.corto_no_disp_t"),
                 )
                 aviso()
                 st.stop()
@@ -182,9 +192,9 @@ else:
                 for c in seleccion
             ]
     llave = {
-        "Central (P50)": lambda s: -(s.get("rendimiento_total") or {}).get("p50", 0),
-        "Probabilidad de pérdida": lambda s: s["prob_perdida"],
-        "Pesimista (P10)": lambda s: -(s.get("rendimiento_total") or {}).get("p10", 0),
+        "p50": lambda s: -(s.get("rendimiento_total") or {}).get("p50", 0),
+        "prob": lambda s: s["prob_perdida"],
+        "p10": lambda s: -(s.get("rendimiento_total") or {}).get("p10", 0),
     }[orden]
     sims = sorted(sims, key=llave)
 
@@ -193,56 +203,49 @@ else:
         textos = {texto_sesgo(s, por_clave.get(s["instrumento"])) for s in sims_accion}
         monedas = [moneda_simulacion(s, por_clave.get(s["instrumento"])) for s in sims_accion]
         sugerencia = sugerencia_referencia([s["instrumento"] for s in sims_accion], monedas)
-        texto = textos.pop() if len(textos) == 1 else NOTA_SESGO_PREDETERMINADA
-        nota(f"{texto}\n{sugerencia}", "aviso", TITULO_SESGO, destacada=True)
+        texto = textos.pop() if len(textos) == 1 else t("sesgo.predeterminada")
+        nota(f"{texto}\n{sugerencia}", "aviso", t("comp.titulo_sesgo"), destacada=True)
 
     plazo_txt = meses_texto(info_h["meses"]) if corto else plazo_texto(float(estado["plazo"]))
     seccion(
-        f"Lado a lado · monto {estado['monto']:,.0f} · {plazo_txt}"
-        + (" · corto plazo" if corto else "")
+        t("comp.lado", monto=f"{estado['monto']:,.0f}", plazo=plazo_txt)
+        + (t("comp.corto_sufijo") if corto else "")
     )
     columnas = st.columns(len(sims))
     for col, s in zip(columnas, sims, strict=True):
         moneda = moneda_simulacion(s, por_clave.get(s["instrumento"]))
         rt50 = (s.get("rendimiento_total") or {}).get("p50")
-        perfil = por_clave.get(s["instrumento"], {}).get("perfil_riesgo") or "—"
+        perfil = perfil_texto(por_clave.get(s["instrumento"], {}).get("perfil_riesgo"))
         with col:
             kpi(
                 f"{s['instrumento']} · {perfil}"
-                + (" · acción" if es_accion(por_clave.get(s["instrumento"])) else ""),
+                + (t("comp.accion") if es_accion(por_clave.get(s["instrumento"])) else ""),
                 dinero(s["p50"], moneda),
-                f"{pct_flecha(rt50)} central · prob. pérdida {pct(s['prob_perdida'], 0)}",
+                t("comp.kpi_delta", v=pct_flecha(rt50), p=pct(s["prob_perdida"], 0)),
                 (rt50 or 0) >= 0,
             )
 
-    st.write("")
-    st.plotly_chart(rango_escenarios(sims), width="stretch")
+    grafica(rango_escenarios(sims))
 
     tabla = resumen_simulaciones(sims, por_clave)
+    col_moneda = t("col.moneda")
     for c in ("P10", "P50", "P90"):
-        tabla[c] = [dinero(v, m) for v, m in zip(tabla[c], tabla["Moneda"], strict=True)]
-    for c in ("Rend. P10", "Rend. P50", "Rend. P90", "Anual P50"):
-        tabla[c] = [pct_flecha(v) for v in tabla[c]]
-    tabla["Prob. pérdida"] = [pct(v, 0) for v in tabla["Prob. pérdida"]]
+        tabla[c] = [dinero(v, m) for v, m in zip(tabla[c], tabla[col_moneda], strict=True)]
+    for c in ("col.rend_p10", "col.rend_p50", "col.rend_p90", "col.anual_p50"):
+        tabla[t(c)] = [pct_flecha(v) for v in tabla[t(c)]]
+    tabla[t("col.prob_perdida")] = [pct(v, 0) for v in tabla[t("col.prob_perdida")]]
     st.dataframe(tabla, hide_index=True, width="stretch")
-    if len(set(tabla["Moneda"])) > 1:
+    if len(set(tabla[col_moneda])) > 1:
         nota(
-            "Mezclas instrumentos en dólares (USD) y en pesos (MXN): compáralos por el "
-            "rendimiento en porcentaje, no por el valor final. Los índices y ETFs no incluyen "
-            "dividendos ni el efecto del tipo de cambio."
-            + (
-                " Los precios de las acciones sí incluyen dividendos reinvertidos."
-                if acciones_sel
-                else ""
-            ),
+            t("comp.mezcla") + (t("comp.mezcla_acciones") if acciones_sel else ""),
             "aviso",
         )
 
 # --- Mapa riesgo-rendimiento ---
-seccion("Mapa riesgo-rendimiento · perfiles por K-Means")
-izq, der = st.columns([1.6, 1])
+seccion(t("comp.mapa"))
+izq, der = st.columns([1.6, 1], gap="medium")
 with izq:
-    st.plotly_chart(mapa_riesgo(disponibles), width="stretch")
+    grafica(mapa_riesgo(disponibles))
 with der:
     try:
         km, _ = kmeans_vigente(api.metricas_modelo())
@@ -250,24 +253,18 @@ with der:
         km = {}
     if km and (km.get("k_elegido") or km.get("asignacion")):
         nota(
-            f"Se agruparon ventanas móviles de 3 años de cada instrumento con K-Means "
-            f"(k = {km.get('k_elegido')}) usando rendimiento, volatilidad, caída máxima y "
-            f"Sharpe. {km.get('justificacion') or ''}",
+            t(
+                "comp.km_nota",
+                k=km.get("k_elegido"),
+                just=nota_servicio_es(km.get("justificacion") or ""),
+            ),
             "info",
-            "¿Cómo se obtiene el perfil?",
+            t("comp.km_t"),
         )
         if km.get("advertencia"):
-            nota(str(km["advertencia"]), "aviso", "Advertencia del agrupamiento")
-        st.plotly_chart(
-            composicion_perfiles(km.get("asignacion") or [], claves_disp), width="stretch"
-        )
+            nota(nota_servicio_es(str(km["advertencia"])), "aviso", t("comp.km_adv"))
+        grafica(composicion_perfiles(km.get("asignacion") or [], claves_disp))
     else:
-        nota("Las métricas del agrupamiento no están disponibles en este momento.", "aviso")
-nota(
-    "Cada punto es un instrumento: más a la derecha = más volátil (más riesgo); más arriba = "
-    "más rendimiento histórico. El color y la forma indican el perfil: "
-    f"{leyenda_perfiles(perfiles_catalogo(disponibles))}. Rendimientos pasados no garantizan "
-    "rendimientos futuros.",
-    "info",
-)
+        nota(t("comp.km_no"), "aviso")
+nota(t("comp.mapa_nota", leyenda=leyenda_perfiles(perfiles_catalogo(disponibles))), "info")
 aviso()

@@ -51,7 +51,7 @@ def test_episodio_de_2009_y_test_sin_salidas() -> None:
     episodios = episodios_fuera(val)
     assert len(episodios) == 1 and episodios[0]["meses"] == 3
     assert texto_episodio(episodios[0]) == (
-        "3 meses en CETES (ene-2009 a mar-2009; señal al cierre de dic-2008)"
+        "3 meses en CETES (ene 2009 a mar 2009; señal al cierre de dic 2008)"
     )
     assert episodios_fuera(curva_df(datos["curvas"]["test"])) == []
     assert episodios_fuera(curva_df([])) == []

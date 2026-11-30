@@ -10,6 +10,7 @@ from typing import Any
 import requests
 import streamlit as st
 
+from app.i18n import idioma, t
 from core.config import get_settings
 
 TIMEOUT_GET_S = 8.0
@@ -28,6 +29,16 @@ HORIZONTES: dict[str, tuple[str, int]] = {
     "corto_1m": ("Corto plazo · 1 mes", 1),
 }
 MOTIVO_CORTO_NO_DISPONIBLE = "Disponible cuando se entrenen los modelos de corto plazo."
+
+
+def etiqueta_horizonte(clave: str) -> str:
+    """Etiqueta del horizonte en el idioma activo."""
+    return t(f"horizonte.{clave}") if clave in HORIZONTES else clave
+
+
+def motivo_corto() -> str:
+    """Motivo amable de un horizonte corto no disponible, en el idioma activo."""
+    return t("api.motivo_corto")
 
 
 class ErrorAPI(Exception):
@@ -49,12 +60,12 @@ def _detalle(respuesta: requests.Response) -> str:
     try:
         detalle = respuesta.json().get("detail")
     except ValueError:
-        return f"La API respondió con un error ({respuesta.status_code})."
+        return t("api.error_codigo", codigo=respuesta.status_code)
     if isinstance(detalle, list):  # errores de validación 422
         return "; ".join(str(d.get("msg", d)) for d in detalle if isinstance(d, dict)) or str(
             detalle
         )
-    return str(detalle or f"La API respondió con un error ({respuesta.status_code}).")
+    return str(detalle or t("api.error_codigo", codigo=respuesta.status_code))
 
 
 def solicitar(metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
@@ -63,15 +74,15 @@ def solicitar(metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
     try:
         r = requests.request(metodo, f"{url_base()}{ruta}", timeout=timeout, **kwargs)
     except requests.Timeout as exc:
-        raise ErrorAPI("La API tardó demasiado en responder. Inténtalo de nuevo.") from exc
+        raise ErrorAPI(t("api.timeout")) from exc
     except requests.RequestException as exc:
-        raise ErrorAPI(MENSAJE_SIN_CONEXION) from exc
+        raise ErrorAPI(t("api.sin_conexion")) from exc
     if r.status_code >= 400:
         raise ErrorAPI(_detalle(r), r.status_code)
     try:
         return r.json()
     except ValueError as exc:
-        raise ErrorAPI("La API devolvió una respuesta no válida.") from exc
+        raise ErrorAPI(t("api.invalida")) from exc
 
 
 # --- Lecturas en caché ---
@@ -83,19 +94,19 @@ def salud() -> dict[str, Any]:
     return solicitar("GET", "/salud")
 
 
-@st.cache_data(ttl=600, show_spinner="Cargando catálogo…")
+@st.cache_data(ttl=600, show_spinner=False)
 def instrumentos() -> list[dict[str, Any]]:
     """GET /instrumentos → lista de instrumentos con perfil de riesgo."""
     return solicitar("GET", "/instrumentos").get("instrumentos", [])
 
 
-@st.cache_data(ttl=900, show_spinner="Cargando datos de mercado…")
+@st.cache_data(ttl=900, show_spinner=False)
 def mercado(desde: int = 2000) -> dict[str, Any]:
     """GET /mercado/resumen (indicadores, cotizaciones e historia mensual)."""
     return solicitar("GET", "/mercado/resumen", params={"desde": int(desde)})
 
 
-@st.cache_data(ttl=3600, show_spinner="Cargando métricas del modelo…")
+@st.cache_data(ttl=3600, show_spinner=False)
 def metricas_modelo() -> dict[str, Any]:
     """GET /modelo/metricas."""
     return solicitar("GET", "/modelo/metricas")
@@ -108,7 +119,7 @@ MENSAJE_BACKTEST_NO_DISPONIBLE = (
 )
 
 
-@st.cache_data(ttl=3600, show_spinner="Cargando backtest de la estrategia…")
+@st.cache_data(ttl=3600, show_spinner=False)
 def backtest_estrategia(ticker: str = "^GSPC", moneda: str = "MXN") -> dict[str, Any]:
     """GET /estrategia/backtest (curvas, métricas y rejilla de la estrategia P10)."""
     return solicitar(
@@ -123,9 +134,19 @@ def obtener_simulacion(simulacion_id: str) -> dict[str, Any]:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def explicar(simulacion_id: str) -> dict[str, Any]:
-    """POST /explicacion por id; el texto de una simulación dada es estable."""
-    return solicitar("POST", "/explicacion", json={"simulacion_id": simulacion_id})
+def _explicar(simulacion_id: str, idioma_texto: str) -> dict[str, Any]:
+    """POST /explicacion por id e idioma (el idioma forma parte de la llave de la caché)."""
+    return solicitar(
+        "POST", "/explicacion", json={"simulacion_id": simulacion_id, "idioma": idioma_texto}
+    )
+
+
+def explicar(simulacion_id: str, idioma_texto: str | None = None) -> dict[str, Any]:
+    """Explicación de una simulación en el idioma pedido o en el activo ('es' | 'en')."""
+    return _explicar(simulacion_id, idioma_texto or idioma())
+
+
+explicar.clear = _explicar.clear  # type: ignore[attr-defined]
 
 
 def horizontes_predeterminados() -> list[dict[str, Any]]:
@@ -133,17 +154,28 @@ def horizontes_predeterminados() -> list[dict[str, Any]]:
     return [
         {
             "clave": clave,
-            "etiqueta": etiqueta,
+            "etiqueta": etiqueta_horizonte(clave),
             "meses": meses,
             "disponible": clave == HORIZONTE_LARGO,
-            "motivo": None if clave == HORIZONTE_LARGO else MOTIVO_CORTO_NO_DISPONIBLE,
+            "motivo": None if clave == HORIZONTE_LARGO else motivo_corto(),
         }
-        for clave, (etiqueta, meses) in HORIZONTES.items()
+        for clave, (_, meses) in HORIZONTES.items()
     ]
 
 
-@st.cache_data(ttl=60, show_spinner=False)
 def horizontes() -> list[dict[str, Any]]:
+    """Horizontes con etiquetas en el idioma activo (la disponibilidad viene de la caché)."""
+    lista = [dict(h) for h in _horizontes()]
+    for h in lista:
+        h["etiqueta"] = etiqueta_horizonte(h["clave"])
+    return lista
+
+
+horizontes.clear = lambda: _horizontes.clear()  # type: ignore[attr-defined]
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def _horizontes() -> list[dict[str, Any]]:
     """GET /simulaciones/horizontes, siempre con los tres horizontes conocidos.
 
     Si la ruta no existe (404), el servicio no está listo (503) o la API no responde, se
@@ -161,9 +193,7 @@ def horizontes() -> list[dict[str, Any]]:
         if clave in base and clave != HORIZONTE_LARGO:  # etiquetas propias de la interfaz
             disponible = bool(h.get("disponible"))
             base[clave]["disponible"] = disponible
-            base[clave]["motivo"] = (
-                None if disponible else (h.get("motivo") or MOTIVO_CORTO_NO_DISPONIBLE)
-            )
+            base[clave]["motivo"] = None if disponible else (h.get("motivo") or motivo_corto())
     return list(base.values())
 
 

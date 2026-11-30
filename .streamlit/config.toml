@@ -1,9 +1,13 @@
+# Tema base de Streamlit (modo oscuro de ProyectaIA). El modo claro y el cambio entre modos
+# los aplica app/components/theme.py con variables CSS: Streamlit 1.67 admite
+# [theme.light]/[theme.dark], pero el usuario solo puede elegir entre ellos desde el menú de
+# configuración o la preferencia del sistema; no hay API para cambiarlos desde Python.
 [theme]
 base = "dark"
-primaryColor = "#00E5A0"
-backgroundColor = "#07090D"
-secondaryBackgroundColor = "#0F141B"
-textColor = "#E6EDF3"
+primaryColor = "#7C3AED"
+backgroundColor = "#0A0A0F"
+secondaryBackgroundColor = "#13121B"
+textColor = "#ECEAF4"
 font = "sans serif"
 
 [server]

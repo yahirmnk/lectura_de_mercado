@@ -20,6 +20,7 @@ from app.components.formato import (
     es_corto,
     es_numero,
     etiqueta_instrumento,
+    fecha_texto,
     filtrar_instrumentos,
     flecha,
     horizonte_permitido,
@@ -27,8 +28,10 @@ from app.components.formato import (
     meses_texto,
     moneda_simulacion,
     nombre_perfil,
+    nombre_tipo,
     pct,
     pct_flecha,
+    perfil_texto,
     perfiles_catalogo,
     plazo_simulacion,
     rendimiento_real,
@@ -37,34 +40,22 @@ from app.components.formato import (
     valor_inflacion,
 )
 from app.components.graficas import abanico
-from app.components.pagina import cargar, detener_con_error, iniciar
-from app.components.theme import aviso, insignia, kpi, nota, seccion
+from app.components.pagina import cargar, detener_con_error, filtros_laterales, iniciar
+from app.components.theme import (
+    aviso,
+    grafica,
+    insignia,
+    insignias,
+    kpi,
+    nota,
+    nota_servicio_es,
+    seccion,
+)
+from app.i18n import t, traducir_api
 
 CETES = "CETES28"
-NOTA_ACCION_SOLO_LARGO = (
-    "Las acciones individuales solo tienen proyección de largo plazo (modelo de 12 meses): "
-    "sus modelos de 1 y 3 meses no se entrenaron. Te mostramos el largo plazo; para el "
-    "corto plazo elige un índice, un ETF o CETES."
-)
-TITULO_SESGO = "Acción individual · sesgo de supervivencia y riesgo concentrado"
-EXPLICACION_HORIZONTE = {
-    "largo": (
-        "Proyección a varios años: el primer año usa el modelo de 12 meses con las condiciones "
-        "actuales y los siguientes, cuantiles históricos. El rango P10–P90 se ensancha con el "
-        "plazo, pero por año la incertidumbre relativa es menor: los años buenos y malos "
-        "tienden a compensarse."
-    ),
-    "corto": (
-        "El corto plazo usa un modelo distinto, entrenado para el rendimiento de 1 o 3 meses "
-        "con variables técnicas (impulso de las últimas semanas, RSI, distancia a la media de "
-        "20 días, volatilidad reciente, correlación y beta). El rango en dinero es más "
-        "estrecho porque hay menos tiempo, pero la incertidumbre relativa es mayor: en pocas "
-        "semanas domina el ruido del mercado y la mediana dice poco; fíjate en el rango "
-        "P10–P90 y en la probabilidad de perder."
-    ),
-}
 
-iniciar("Simulador de escenarios · ¿cuánto podría valer tu inversión?")
+iniciar(t("sim.subtitulo"))
 catalogo_completo = cargar(api.instrumentos)
 catalogo = [i for i in catalogo_completo if instrumento_disponible(i)] or catalogo_completo
 no_disponibles = [i["clave"] for i in catalogo_completo if i not in catalogo]
@@ -82,30 +73,32 @@ if estado["instrumento"] not in claves_validas and catalogo:
 
 # --- Filtros ---
 with st.sidebar:
-    st.markdown('<div class="pa-section">// Filtros · Simulador</div>', unsafe_allow_html=True)
+    filtros_laterales(t("sim.filtros"))
     perfiles = st.multiselect(
-        "Perfil de riesgo (K-Means)",
+        t("filtro.perfil"),
         perfiles_catalogo(catalogo),
         default=[],
         format_func=nombre_perfil,
-        placeholder="Todos los perfiles",
+        placeholder=t("filtro.perfil_todos"),
+        key="sim_perfiles",
     )
     tipos = st.multiselect(
-        "Tipo de instrumento",
-        [t for t in TIPOS if any(i.get("tipo") == t for i in catalogo)] or list(TIPOS),
+        t("filtro.tipo"),
+        [t_ for t_ in TIPOS if any(i.get("tipo") == t_ for i in catalogo)] or list(TIPOS),
         default=[],
-        format_func=lambda t: TIPOS.get(t, t),
-        placeholder="Todos los tipos",
+        format_func=nombre_tipo,
+        placeholder=t("filtro.tipo_todos"),
+        key="sim_tipos",
     )
     if no_disponibles:
-        st.caption(f"No disponibles por ahora: {', '.join(no_disponibles)}.")
-    comparar_cetes = st.toggle("Comparar contra CETES 28", value=True)
-    ver_muestras = st.toggle("Mostrar trayectorias simuladas", value=False)
+        st.caption(t("filtro.no_disponibles", claves=", ".join(no_disponibles)))
+    comparar_cetes = st.toggle(t("sim.comparar_cetes"), value=True, key="sim_comparar_cetes")
+    ver_muestras = st.toggle(t("sim.trayectorias"), value=False, key="sim_trayectorias")
 
 opciones = filtrar_instrumentos(catalogo, perfiles, tipos) or catalogo
 if perfiles or tipos:
     if opciones is catalogo:
-        st.sidebar.caption("Ningún instrumento cumple los filtros; se muestran todos.")
+        st.sidebar.caption(t("filtro.ninguno"))
 por_clave = {i["clave"]: i for i in catalogo}
 claves = [i["clave"] for i in opciones]
 
@@ -115,74 +108,78 @@ inst_actual = por_clave.get(estado["instrumento"])
 def _etiqueta_horizonte(c: str) -> str:
     """Etiqueta del horizonte; marca los que no aplican a la acción elegida."""
     if not horizonte_permitido(inst_actual, c):
-        return f"{horizontes[c]['etiqueta']} · no disponible para acciones"
-    return horizontes[c]["etiqueta"] + ("" if horizontes[c]["disponible"] else " · próximamente")
+        return horizontes[c]["etiqueta"] + t("sim.no_acciones")
+    return horizontes[c]["etiqueta"] + (
+        "" if horizontes[c]["disponible"] else t("sim.proximamente")
+    )
 
 
 if "horizonte_simulador" not in st.session_state:  # restaura la elección al volver
     st.session_state["horizonte_simulador"] = estado["horizonte"]
 horizonte = st.radio(
-    "Horizonte de la proyección",
+    t("sim.horizonte"),
     list(horizontes),
     key="horizonte_simulador",
     horizontal=True,
     format_func=_etiqueta_horizonte,
-    help="El largo plazo proyecta a varios años; el corto plazo, a 1 o 3 meses. Las acciones "
-    "individuales solo admiten el largo plazo.",
+    help=t("sim.horizonte_ayuda"),
 )
 estado["horizonte"] = horizonte
 info_h = horizontes[horizonte]
 corto = horizonte != api.HORIZONTE_LARGO
 if corto and not horizonte_permitido(inst_actual, horizonte):
     # Acción individual con horizonte corto: se usa el largo plazo con una nota amable.
-    nota(NOTA_ACCION_SOLO_LARGO, "info", f"{info_h['etiqueta']} · solo índices, ETFs y CETES")
+    nota(t("sim.nota_solo_largo"), "info", t("sim.nota_solo_largo_t", h=info_h["etiqueta"]))
     horizonte, corto = api.HORIZONTE_LARGO, False
     info_h = horizontes[horizonte]
 elif not info_h["disponible"]:
     nota(
-        f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Mientras tanto, elige «"
-        f"{horizontes[api.HORIZONTE_LARGO]['etiqueta']}» para proyectar tu inversión.",
+        t(
+            "sim.corto_no_disp",
+            motivo=api.motivo_corto(),
+            largo=horizontes[api.HORIZONTE_LARGO]["etiqueta"],
+        ),
         "info",
-        f"{info_h['etiqueta']} · aún no disponible",
+        t("sim.aun_no_disp", h=info_h["etiqueta"]),
     )
     aviso()
     st.stop()
 
 with st.form("form_simulador", border=False):
-    f1, f2, f3, f4 = st.columns([2.2, 1.3, 1.6, 0.9], vertical_alignment="bottom")
+    f1, f2, f3, f4 = st.columns([2.2, 1.3, 1.6, 1], vertical_alignment="bottom")
     with f1:
         indice_actual = (
             claves.index(estado["instrumento"]) if estado["instrumento"] in claves else 0
         )
         instrumento = st.selectbox(
-            "Instrumento",
+            t("sim.instrumento"),
             claves,
             index=indice_actual,
             format_func=lambda c: etiqueta_instrumento(por_clave[c]),
         )
     with f2:
         monto = st.number_input(
-            f"Monto a invertir ({(inst_actual or {}).get('moneda') or 'USD'})",
+            t("sim.monto", moneda=(inst_actual or {}).get("moneda") or "USD"),
             min_value=100.0,
             max_value=100_000_000.0,
             value=float(estado["monto"]),
             step=1_000.0,
             format="%.0f",
-            help="Se interpreta en la moneda del instrumento (USD o MXN).",
+            help=t("sim.monto_ayuda"),
         )
     with f3:
         if corto:
             st.text_input(
-                "Plazo (fijo en corto plazo)",
+                t("sim.plazo_fijo"),
                 value=meses_texto(info_h["meses"]),
                 disabled=True,
                 key=f"plazo_fijo_{horizonte}",
-                help="En corto plazo el plazo es el propio horizonte del modelo.",
+                help=t("sim.plazo_fijo_ayuda"),
             )
             plazo = float(estado["plazo"])
         else:
             plazo = st.slider(
-                "Plazo (años)",
+                t("sim.plazo"),
                 min_value=1.0,
                 max_value=30.0,
                 value=float(estado["plazo"]),
@@ -190,7 +187,9 @@ with st.form("form_simulador", border=False):
                 format="%.1f",
             )
     with f4:
-        enviado = st.form_submit_button("▶ Simular", width="stretch")
+        enviado = st.form_submit_button(
+            t("sim.simular"), icon=":material/play_arrow:", type="primary", width="stretch"
+        )
 if enviado:
     h_elegido = st.session_state["horizonte_simulador"]
     nuevo = por_clave[instrumento]
@@ -203,7 +202,7 @@ if enviado:
         st.rerun()
 
 inst = por_clave[estado["instrumento"]]
-with st.spinner("Simulando 10,000 escenarios…"):
+with st.spinner(t("sim.simulando")):
     if corto:
         try:
             sim = api.simular_en_sesion(
@@ -213,10 +212,9 @@ with st.spinner("Simulando 10,000 escenarios…"):
             if exc.codigo is None:  # la API no responde: mismo trato que en largo plazo
                 detener_con_error(exc.mensaje)
             nota(
-                f"{api.MOTIVO_CORTO_NO_DISPONIBLE} Por ahora el servicio no pudo calcular "
-                f"«{info_h['etiqueta']}»; prueba con el largo plazo.",
+                t("sim.corto_fallo", motivo=api.motivo_corto(), h=info_h["etiqueta"]),
                 "info",
-                "Corto plazo · aún no disponible",
+                t("sim.corto_no_disp_t"),
             )
             aviso()
             st.stop()
@@ -248,148 +246,160 @@ sim_corto = es_corto(sim)
 rt = sim.get("rendimiento_total") or {}
 
 # --- Resultado ---
-seccion(f"Resultado · {sim['instrumento']} · {dinero(monto_v, moneda)} · {plazo_txt}")
-st.markdown(
-    " ".join(
-        [
-            insignia(
-                f"Horizonte corto · {plazo_txt}" if sim_corto else "Horizonte largo · 12 meses",
-                "aviso" if sim_corto else "acento",
-            ),
-            *([insignia("⚠ Acción individual", "aviso")] if accion else []),
-            insignia(f"Perfil {inst.get('perfil_riesgo') or '—'}", "acento"),
-            *(
-                [
-                    insignia(
-                        "Año 1: modelo ML"
-                        if sim["alternativa_anio1"] == "modelo"
-                        else "Año 1: baseline histórico"
-                    )
-                ]
-                if sim.get("alternativa_anio1")
-                else []
-            ),
-            insignia(f"Modelo {sim.get('version_modelo') or '—'}"),
-            insignia(f"Condiciones al {sim.get('fecha_condiciones') or 'hoy'}"),
-            insignia(f"{sim.get('n_sims') or 0:,} escenarios"),
-        ]
+seccion(t("sim.resultado", inst=sim["instrumento"], monto=dinero(monto_v, moneda), plazo=plazo_txt))
+insignias(
+    insignia(
+        t("sim.badge_corto", plazo=plazo_txt) if sim_corto else t("sim.badge_largo"),
+        "aviso" if sim_corto else "acento",
     ),
-    unsafe_allow_html=True,
+    insignia(t("sim.badge_accion"), "aviso") if accion else "",
+    insignia(t("sim.badge_perfil", perfil=perfil_texto(inst.get("perfil_riesgo"))), "acento"),
+    insignia(
+        t("sim.badge_anio1_modelo")
+        if sim["alternativa_anio1"] == "modelo"
+        else t("sim.badge_anio1_baseline")
+    )
+    if sim.get("alternativa_anio1")
+    else "",
+    insignia(t("sim.badge_modelo", v=sim.get("version_modelo") or "—")),
+    insignia(
+        t(
+            "sim.badge_condiciones",
+            fecha=fecha_texto(sim.get("fecha_condiciones"))
+            if sim.get("fecha_condiciones")
+            else t("comun.hoy"),
+        )
+    ),
+    insignia(t("sim.badge_escenarios", n=f"{sim.get('n_sims') or 0:,}")),
 )
-st.write("")
 if accion:
     nota(
         f"{texto_sesgo(sim, inst)}\n{sugerencia_referencia([sim['instrumento']], [moneda])}",
         "aviso",
-        TITULO_SESGO,
+        t("sim.titulo_sesgo"),
         destacada=True,
     )
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     kpi(
-        "Pesimista (P10)",
+        t("kpi.p10"),
         dinero(sim["p10"], moneda),
-        f"{pct_flecha(rt.get('p10'))} total",
+        t("kpi.total", v=pct_flecha(rt.get("p10"))),
         sim["p10"] >= monto_v,
-        ayuda="Solo 1 de cada 10 escenarios termina por debajo de este valor.",
+        ayuda=t("kpi.p10_ayuda"),
     )
 with k2:
     kpi(
-        "Central (P50)",
+        t("kpi.p50"),
         dinero(sim["p50"], moneda),
         (
-            f"{pct_flecha(rt.get('p50'))} en {plazo_txt}"
+            t("kpi.en_plazo", v=pct_flecha(rt.get("p50")), plazo=plazo_txt)
             if sim_corto
-            else f"{pct_flecha(rt.get('p50'))} total · "
-            f"{pct(sim.get('rendimiento_anualizado_p50'))} anual"
+            else t(
+                "kpi.total_anual",
+                v=pct_flecha(rt.get("p50")),
+                a=pct(sim.get("rendimiento_anualizado_p50")),
+            )
         ),
         sim["p50"] >= monto_v,
-        ayuda="La mitad de los escenarios termina arriba y la mitad abajo.",
+        ayuda=t("kpi.p50_ayuda"),
     )
 with k3:
     kpi(
-        "Optimista (P90)",
+        t("kpi.p90"),
         dinero(sim["p90"], moneda),
-        f"{pct_flecha(rt.get('p90'))} total",
+        t("kpi.total", v=pct_flecha(rt.get("p90"))),
         sim["p90"] >= monto_v,
-        ayuda="Solo 1 de cada 10 escenarios termina por encima de este valor.",
+        ayuda=t("kpi.p90_ayuda"),
     )
 with k4:
     prob = float(sim["prob_perdida"])
     kpi(
-        "Probabilidad de perder",
+        t("kpi.prob"),
         pct(prob, 0),
-        f"{'▼' if prob >= 0.2 else '▲'} {round(prob * 10)} de cada 10 escenarios terminan "
-        f"con menos de lo invertido",
+        t("kpi.prob_delta", f="▼" if prob >= 0.2 else "▲", n=round(prob * 10)),
         prob < 0.2,
     )
 
-nota(sim.get("nota_moneda", ""), "aviso", f"Moneda · {moneda}")
-nota(
-    EXPLICACION_HORIZONTE["corto" if sim_corto else "largo"],
-    "info",
-    f"Horizonte · {plazo_txt if sim_corto else 'largo plazo'}",
-)
+n1, n2 = st.columns(2, gap="medium")
+with n1:
+    nota(
+        traducir_api(sim.get("nota_moneda", "")),
+        "aviso",
+        t("sim.moneda_t", moneda=moneda),
+        llenar=True,
+    )
+with n2:
+    nota(
+        t("sim.expl_corto" if sim_corto else "sim.expl_largo"),
+        "info",
+        t("sim.horizonte_t", h=plazo_txt if sim_corto else t("sim.largo_plazo")),
+        llenar=True,
+    )
 
-st.plotly_chart(
-    abanico(sim, inflacion, comparacion, ver_muestras, moneda),
-    width="stretch",
-)
+grafica(abanico(sim, inflacion, comparacion, ver_muestras, moneda))
 
 # --- Comparación ---
-seccion("¿Le gana a la inflación y a CETES?")
+seccion(t("sim.vs"))
 necesario = valor_inflacion(monto_v, inflacion, plazo_v)
 real_p50 = rendimiento_real(rt.get("p50", 0.0), inflacion, plazo_v)
 c1, c2, c3 = st.columns(3)
 with c1:
     kpi(
-        "Necesitas para no perder poder de compra",
+        t("sim.kpi.necesitas"),
         dinero(necesario, moneda),
-        f"inflación México {pct(inflacion, 2)} anual × {plazo_txt}",
-        ayuda="Monto que compra lo mismo que hoy al final del plazo.",
+        t("sim.kpi.necesitas_delta", pi=pct(inflacion, 2), plazo=plazo_txt),
+        ayuda=t("sim.kpi.necesitas_ayuda"),
     )
 with c2:
     gana = es_numero(real_p50) and real_p50 > 0
     kpi(
-        "Escenario central vs inflación",
-        "▲ Le gana" if gana else "▼ No le gana",
-        f"{pct(real_p50, 1, signo=True)} real en el plazo",
+        t("sim.kpi.vs_inflacion"),
+        t("sim.kpi.le_gana") if gana else t("sim.kpi.no_le_gana"),
+        t("sim.kpi.real_plazo", v=pct(real_p50, 1, signo=True)),
         gana,
     )
 with c3:
     if es_cetes:
         kpi(
-            "Valor real final (CETES)",
+            t("sim.kpi.valor_real"),
             dinero(sim.get("valor_real_final"), moneda),
-            f"tasa {sim.get('tasa_anual_pct') or 0:.2f}% descontando inflación",
+            t("sim.kpi.valor_real_delta", tasa=f"{sim.get('tasa_anual_pct') or 0:.2f}"),
             (sim.get("valor_real_final") or 0) >= monto_v,
         )
     elif comparacion is not None:
         rt_c = (comparacion.get("rendimiento_total") or {}).get("p50", 0.0)
         dif = rt.get("p50", 0.0) - rt_c
         kpi(
-            "Central vs CETES 28",
-            f"{flecha(dif)} {dif * 100:+.1f} pts",
-            f"{sim['instrumento']} {pct(rt.get('p50'), 1, True)} vs CETES {pct(rt_c, 1, True)}",
+            t("sim.kpi.vs_cetes"),
+            t("sim.kpi.pts", f=flecha(dif), v=f"{dif * 100:+.1f}"),
+            t(
+                "sim.kpi.vs_cetes_delta",
+                inst=sim["instrumento"],
+                a=pct(rt.get("p50"), 1, True),
+                b=pct(rt_c, 1, True),
+            ),
             dif > 0,
         )
     else:
-        kpi("Central vs CETES 28", "—", "activa la comparación en los filtros")
+        kpi(t("sim.kpi.vs_cetes"), "—", t("sim.kpi.activa"))
 
 filas = []
 rt_cetes = (comparacion.get("rendimiento_total") or {}).get("p50") if comparacion else None
-for clave, nombre in (("p10", "Pesimista P10"), ("p50", "Central P50"), ("p90", "Optimista P90")):
+for clave in ("p10", "p50", "p90"):
     r = rt.get(clave)
     rr = rendimiento_real(r, inflacion, plazo_v) if r is not None else None
     filas.append(
         {
-            "Escenario": nombre,
-            f"Valor final ({moneda})": dinero(sim[clave], moneda),
-            "Rend. total": pct(r, 1, True),
-            "Rend. real": pct(rr, 1, True),
-            "vs inflación": ("▲ gana" if (rr or 0) > 0 else "▼ pierde") if rr is not None else "—",
-            "vs CETES 28": (
-                ("▲ gana" if r > rt_cetes else "▼ pierde")
+            t("tabla.escenario"): t(f"tabla.{clave}"),
+            t("tabla.valor_final", moneda=moneda): dinero(sim[clave], moneda),
+            t("tabla.rend_total"): pct(r, 1, True),
+            t("tabla.rend_real"): pct(rr, 1, True),
+            t("tabla.vs_inflacion"): (
+                (t("tabla.gana") if (rr or 0) > 0 else t("tabla.pierde")) if rr is not None else "—"
+            ),
+            t("tabla.vs_cetes"): (
+                (t("tabla.gana") if r > rt_cetes else t("tabla.pierde"))
                 if (rt_cetes is not None and r is not None)
                 else "—"
             ),
@@ -397,16 +407,13 @@ for clave, nombre in (("p10", "Pesimista P10"), ("p50", "Central P50"), ("p90", 
     )
 st.dataframe(pd.DataFrame(filas), hide_index=True, width="stretch")
 if comparacion is not None and moneda != "MXN":
-    nota(
-        "La comparación contra CETES y contra la inflación de México se hace en porcentaje "
-        "con el mismo monto: CETES está en pesos y este instrumento en dólares, sin efecto del "
-        "tipo de cambio.",
-        "info",
-    )
+    nota(t("sim.nota_monedas"), "info")
 
-with st.expander("Supuestos del cálculo"):
-    st.write(sim.get("supuestos", ""))
-    st.caption(f"Id de la simulación: {sim['id']}")
+with st.expander(t("sim.supuestos"), icon=":material/info:"):
+    supuestos = sim.get("supuestos", "")
+    traducido = traducir_api(supuestos)
+    st.write(traducido if traducido != supuestos else nota_servicio_es(supuestos))
+    st.caption(t("sim.id", id=sim["id"]))
 
-st.page_link("paginas/4_Asistente_IA.py", label="Pide al asistente que te lo explique →", icon="💬")
+st.page_link("paginas/4_Asistente_IA.py", label=t("sim.ir_asistente"), icon=":material/forum:")
 aviso()
