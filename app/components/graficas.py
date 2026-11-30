@@ -218,7 +218,8 @@ def abanico(
     fig.update_xaxes(title=titulo_x, dtick=dtick)
     fig.update_yaxes(title=t("graf.valor", moneda=moneda), tickprefix="$", tickformat=",.0f")
     fig = estilo_figura(fig, 480)
-    fig.update_layout(margin=dict(t=70))  # leyenda larga en dos renglones sin recortes
+    # Leyenda larga en dos renglones y margen derecho para la etiqueta «Monto inicial».
+    fig.update_layout(margin=dict(t=70, r=48))
     return fig
 
 
@@ -368,12 +369,14 @@ def poder_compra(df: pd.DataFrame, monto: float) -> go.Figure:
         y=monto,
         line=dict(color=COLORES["tenue"], dash="dot"),
         annotation_text=t("graf.poder_inicial"),
-        annotation_position="top left",
+        annotation_position="bottom right",
         annotation_font_color=COLORES["tenue"],
     )
     fig.update_yaxes(title=t("graf.poder_eje"), tickprefix="$", tickformat=",.0f")
     fig.update_xaxes(hoverformat=formato_fecha_plotly(), tickformat="%Y")
-    return estilo_figura(fig, 400)
+    fig = estilo_figura(fig, 400)
+    fig.update_layout(margin=dict(r=48))  # la etiqueta de la línea base no se recorta
+    return fig
 
 
 def inflacion_vs_cetes(historia: list[dict[str, Any]]) -> go.Figure:

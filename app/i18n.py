@@ -571,7 +571,7 @@ _SIMULADOR: dict[str, tuple[str, str]] = {
     "sim.badge_largo": ("Horizonte largo · 12 meses", "Long horizon · 12 months"),
     "sim.badge_largo_plazo": ("Horizonte largo · {plazo}", "Long horizon · {plazo}"),
     "sim.badge_accion": ("Acción individual", "Single stock"),
-    "sim.badge_perfil": ("Perfil {perfil}", "Profile {perfil}"),
+    "sim.badge_perfil": ("Perfil {perfil}", "{perfil} profile"),
     "sim.badge_anio1_modelo": ("Año 1: modelo ML", "Year 1: ML model"),
     "sim.badge_anio1_baseline": ("Año 1: baseline histórico", "Year 1: historical baseline"),
     "sim.badge_modelo": ("Modelo {v}", "Model {v}"),
@@ -796,7 +796,7 @@ _COMPARADOR: dict[str, tuple[str, str]] = {
         "Rendimiento total al final del plazo (%)",
         "Total return at the end of the term (%)",
     ),
-    "graf.perfil": ("Perfil {perfil}", "Profile {perfil}"),
+    "graf.perfil": ("Perfil {perfil}", "{perfil} profile"),
     "graf.hover_mapa": (
         "<b>%{{text}}</b> · %{{customdata[2]}}<br>Volatilidad %{{x:.1f}}%<br>"
         "Rendimiento %{{y:.1f}}%<br>Sharpe %{{customdata[0]:.2f}}<br>"

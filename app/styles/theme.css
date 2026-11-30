@@ -309,7 +309,8 @@ section[data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: var(--p
   background: color-mix(in srgb, var(--pa-primary) 22%, var(--pa-panel)) !important;
   border: 1px solid color-mix(in srgb, var(--pa-primary) 45%, transparent);
 }
-[data-testid="stMultiSelectTagsContainer"] span, [data-baseweb="tag"] span { color: var(--pa-text) !important; }
+[data-testid="stMultiSelectTagsContainer"] span, [data-baseweb="tag"] span,
+[data-testid="stMultiSelectTagsContainer"] [role="row"] svg { color: var(--pa-text) !important; }
 /* Menús desplegables (popover de react-aria y de baseweb) */
 .react-aria-Popover, [role="listbox"], [data-baseweb="popover"] > div, [data-baseweb="menu"] {
   background: var(--pa-panel) !important; color: var(--pa-text) !important;
@@ -326,6 +327,7 @@ section[data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: var(--p
 [data-testid="stTooltipIcon"] button, [data-testid="stTooltipIcon"] svg {
   color: var(--pa-muted) !important; opacity: 1 !important;
 }
+[data-testid="stTooltipIcon"] svg * { stroke: var(--pa-muted); }
 /* Opciones de radio */
 [data-testid="stRadioOption"] > div > div:first-child {
   background: var(--pa-panel-2) !important; border: 1.5px solid var(--pa-muted) !important;
