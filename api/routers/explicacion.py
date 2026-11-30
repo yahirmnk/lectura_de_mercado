@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from api.models import Simulacion
+from api.schemas.comun import AVISOS
 from api.schemas.explicacion import ExplicacionIn, ExplicacionOut
 from api.services.explicacion import explicar
 from api.services.simulaciones import a_respuesta
@@ -53,7 +54,12 @@ def explicacion(
         resultado = a_respuesta(sim)
     else:
         resultado = entrada.resultado or {}
-    texto, fuente, modelo = explicar(resultado, settings)
+    texto, fuente, modelo = explicar(resultado, settings, entrada.idioma)
     return ExplicacionOut(
-        texto=texto, fuente=fuente, modelo_llm=modelo, simulacion_id=entrada.simulacion_id
+        texto=texto,
+        fuente=fuente,
+        modelo_llm=modelo,
+        simulacion_id=entrada.simulacion_id,
+        idioma=entrada.idioma,
+        aviso=AVISOS[entrada.idioma],
     )

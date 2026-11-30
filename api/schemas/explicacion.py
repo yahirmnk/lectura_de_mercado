@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from api.schemas.comun import AVISO
 
+Idioma = Literal["es", "en"]
+
 
 class ExplicacionIn(BaseModel):
     """Indica qué resultado explicar: el id de una simulación guardada o el resultado mismo."""
@@ -20,6 +22,9 @@ class ExplicacionIn(BaseModel):
         None,
         description="Resultado (como el de POST /simulaciones) si no se tiene el id. Debe "
         "incluir al menos instrumento, monto, plazo_anios, p10, p50, p90 y prob_perdida.",
+    )
+    idioma: Idioma = Field(
+        "es", description="Idioma de la explicación: `es` (español, por defecto) o `en` (inglés)."
     )
 
     @model_validator(mode="after")
@@ -69,4 +74,5 @@ class ExplicacionOut(BaseModel):
     )
     modelo_llm: str | None = Field(None, description="Modelo de lenguaje usado (si aplica).")
     simulacion_id: uuid.UUID | None = None
-    aviso: str = Field(AVISO)
+    idioma: Idioma = Field("es", description="Idioma en que se generó el texto.")
+    aviso: str = Field(AVISO, description="Aviso legal en el idioma pedido.")
