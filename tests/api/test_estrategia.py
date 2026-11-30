@@ -172,6 +172,33 @@ def test_backtest_usd_ixic(client_estrategia: TestClient) -> None:
     assert "+16.00% anual" in c and "+17.00%" not in c
 
 
+def test_backtest_conclusion_en_ingles(client_estrategia: TestClient) -> None:
+    r = client_estrategia.get(
+        "/estrategia/backtest", params={"ticker": "^IXIC", "moneda": "USD", "idioma": "en"}
+    )
+    assert r.status_code == 200
+    datos = r.json()
+    c = datos["conclusion"]
+    assert datos["idioma"] == "en"
+    assert c.startswith("Horizon") and "threshold P10 > -13.5%" in c
+    assert "USD (approximate: CETES stays in MXN" in c and "+16.00% per year" in c
+    assert "buy-and-hold" in c and "in Sharpe" in c
+    for palabra in ("anual", "umbral", "estrategia", "comprar", "empata", "gana"):
+        assert palabra not in c
+    assert client_estrategia.get("/estrategia/backtest", params={"idioma": "fr"}).status_code == 422
+
+
+def test_backtest_conclusion_en_ingles_vacia_si_faltan_campos(
+    client_estrategia: TestClient,
+) -> None:
+    estado = api_main.app.state.modelos
+    del estado.estrategia["metricas"]["^IXIC"]["test"]["USD"]["estrategia"]["caida_maxima"]
+    r = client_estrategia.get(
+        "/estrategia/backtest", params={"ticker": "^IXIC", "moneda": "USD", "idioma": "en"}
+    )
+    assert r.status_code == 200 and r.json()["conclusion"] == ""
+
+
 def test_backtest_conclusion_guardada_si_faltan_campos(client_estrategia: TestClient) -> None:
     estado = api_main.app.state.modelos
     del estado.estrategia["metricas"]["^IXIC"]["test"]["USD"]["estrategia"]["caida_maxima"]

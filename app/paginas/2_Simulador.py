@@ -42,7 +42,6 @@ from app.components.formato import (
 from app.components.graficas import abanico
 from app.components.pagina import cargar, detener_con_error, filtros_laterales, iniciar
 from app.components.theme import (
-    aviso,
     grafica,
     insignia,
     insignias,
@@ -142,7 +141,6 @@ elif not info_h["disponible"]:
         "info",
         t("sim.aun_no_disp", h=info_h["etiqueta"]),
     )
-    aviso()
     st.stop()
 
 with st.form("form_simulador", border=False):
@@ -216,7 +214,6 @@ with st.spinner(t("sim.simulando")):
                 "info",
                 t("sim.corto_no_disp_t"),
             )
-            aviso()
             st.stop()
     else:
         sim = cargar(api.simular_en_sesion, estado["monto"], estado["plazo"], estado["instrumento"])
@@ -416,4 +413,3 @@ with st.expander(t("sim.supuestos"), icon=":material/info:"):
     st.caption(t("sim.id", id=sim["id"]))
 
 st.page_link("paginas/4_Asistente_IA.py", label=t("sim.ir_asistente"), icon=":material/forum:")
-aviso()

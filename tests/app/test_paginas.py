@@ -303,3 +303,21 @@ def test_api_caida_en_ingles(api_caida) -> None:  # noqa: ANN001
     assert not at.exception
     html = _html(at)
     assert "We could not connect" in html and "OFFLINE" in html and AVISO_EN in html
+
+
+@pytest.mark.parametrize("pagina", PAGINAS)
+def test_aviso_legal_una_sola_vez(pagina: str, api_falsa) -> None:  # noqa: ANN001
+    """Solo la barra fija lleva el aviso: sin copia al pie del contenido ni en la barra lateral."""
+    at = _abrir_con(pagina)
+    assert not at.exception, [e.value for e in at.exception]
+    assert _html(at).count(AVISO_LEGAL) == 1
+    assert all(AVISO_LEGAL not in c.value for c in at.caption)
+
+
+def test_estrategia_en_ingles_conclusion_de_la_api_en_ingles(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con("paginas/6_Estrategia.py", idioma="en")
+    assert not at.exception, [e.value for e in at.exception]
+    assert api_falsa.params_estrategia[-1]["idioma"] == "en"
+    html = _html(at)
+    assert "Test conclusion: on test it ties with buy-and-hold." in html
+    assert "Conclusión de prueba" not in html

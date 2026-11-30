@@ -621,36 +621,68 @@ def ejecutar_estrategia(
     }
 
 
-def _comparar(a: float | None, b: float | None, tol: float = 1e-9) -> str:
-    """'gana', 'empata' o 'NO gana' (a contra b); 'n/d' si falta alguno."""
+_PERIODO_EN = {"validacion": "validation", "test": "test"}
+
+
+def _comparar(a: float | None, b: float | None, en: bool = False, tol: float = 1e-9) -> str:
+    """'gana', 'empata' o 'NO gana' (a contra b; en inglés si `en`); 'n/d' si falta alguno."""
     if a is None or b is None or (isinstance(a, float) and math.isnan(a)):
-        return "n/d"
+        return "n/a" if en else "n/d"
     if abs(a - b) <= tol:
-        return "empata"
+        return "ties" if en else "empata"
+    if en:
+        return "wins" if a > b else "does NOT win"
     return "gana" if a > b else "NO gana"
 
 
-def conclusion_activo(metadata: dict[str, Any], tk: str, moneda: str = "MXN") -> str:
-    """Conclusión automática y honesta de un activo en `moneda`, contra comprar-y-mantener."""
+def conclusion_activo(
+    metadata: dict[str, Any], tk: str, moneda: str = "MXN", idioma: str = "es"
+) -> str:
+    """Conclusión automática y honesta de un activo en `moneda` e `idioma` ('es' | 'en')."""
+    en = idioma == "en"
     e = metadata["eleccion"][tk]
     partes = []
     for per in PERIODOS:
         m = metadata["metricas"][tk][per][moneda]
         est, bh = m["estrategia"], m["comprar_mantener"]
         s_e, s_b = est["sharpe"], bh["sharpe"]
-        texto = (
-            f"{per}: estrategia {est['rendimiento_anualizado']:+.2%} anual "
-            f"(Sharpe {_fmt(s_e)}, caída {est['caida_maxima']:.1%}, "
-            f"{est['operaciones']} operaciones, "
-            f"{est['pct_meses_invertido']:.0%} de meses invertido) vs comprar-y-mantener "
-            f"{bh['rendimiento_anualizado']:+.2%} (Sharpe {_fmt(s_b)}, caída "
-            f"{bh['caida_maxima']:.1%}): "
-            f"{_comparar(est['rendimiento_anualizado'], bh['rendimiento_anualizado'])} en "
-            f"rendimiento y {_comparar(s_e, s_b)} en Sharpe"
-        )
-        if est["pct_meses_invertido"] == 1.0:
-            texto += " (la señal nunca salió del índice: es idéntica a comprar-y-mantener)"
+        r_e, r_b = est["rendimiento_anualizado"], bh["rendimiento_anualizado"]
+        if en:
+            texto = (
+                f"{_PERIODO_EN.get(per, per)}: strategy {r_e:+.2%} per year "
+                f"(Sharpe {_fmt(s_e)}, drawdown {est['caida_maxima']:.1%}, "
+                f"{est['operaciones']} trades, "
+                f"{est['pct_meses_invertido']:.0%} of months invested) vs buy-and-hold "
+                f"{r_b:+.2%} (Sharpe {_fmt(s_b)}, drawdown {bh['caida_maxima']:.1%}): "
+                f"{_comparar(r_e, r_b, en)} in return and {_comparar(s_e, s_b, en)} in Sharpe"
+            )
+            if est["pct_meses_invertido"] == 1.0:
+                texto += " (the signal never left the index: identical to buy-and-hold)"
+        else:
+            texto = (
+                f"{per}: estrategia {r_e:+.2%} anual "
+                f"(Sharpe {_fmt(s_e)}, caída {est['caida_maxima']:.1%}, "
+                f"{est['operaciones']} operaciones, "
+                f"{est['pct_meses_invertido']:.0%} de meses invertido) vs comprar-y-mantener "
+                f"{r_b:+.2%} (Sharpe {_fmt(s_b)}, caída "
+                f"{bh['caida_maxima']:.1%}): "
+                f"{_comparar(r_e, r_b)} en "
+                f"rendimiento y {_comparar(s_e, s_b)} en Sharpe"
+            )
+            if est["pct_meses_invertido"] == 1.0:
+                texto += " (la señal nunca salió del índice: es idéntica a comprar-y-mantener)"
         partes.append(texto)
+    if en:
+        nota_moneda = (
+            " (approximate: CETES stays in MXN; the main case is MXN)" if moneda != "MXN" else ""
+        )
+        return (
+            f"Horizon {e['horizonte']}, threshold "
+            f"P10 > {e['umbral']:+.1%} (chosen on validation; the validation Sharpe is "
+            f"optimistic because the threshold was picked there). {moneda}{nota_moneda}. "
+            + ". ".join(partes)
+            + "."
+        )
     nota_moneda = (
         " (aproximado: CETES sigue en MXN; el caso principal es MXN)" if moneda != "MXN" else ""
     )

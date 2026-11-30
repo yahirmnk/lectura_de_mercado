@@ -1,11 +1,11 @@
 ---
 tags: [adr]
-estado: propuesta
+estado: aceptada
 fecha: 2026-11-29
 ---
 # ADR-010 · Identidad visual rojo-morado-negro, modo claro/oscuro e idioma ES/EN
 
-Complementa [[ADR-002 Interfaz Streamlit con tema de terminal de trading]] (se conserva la estética de terminal de trading). Rama `estetica`; queda **propuesta** hasta que el usuario revise las capturas y se fusione.
+Complementa [[ADR-002 Interfaz Streamlit con tema de terminal de trading]] (se conserva la estética de terminal de trading). Rama `estetica`; aceptada tras la revisión de capturas del usuario y fusionada en `main`.
 
 ## Contexto
 Para la exposición se busca una interfaz lo más profesional posible, con identidad propia, legible para el jurado en proyector (modo claro) y accesible para un público no hispanohablante (inglés). La interfaz anterior usaba emojis y un solo tema oscuro.

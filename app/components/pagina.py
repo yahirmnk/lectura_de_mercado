@@ -6,7 +6,7 @@ from typing import Any
 import streamlit as st
 
 from app.components import api
-from app.components.theme import aviso, encabezado, error_api, titulo_lateral
+from app.components.theme import encabezado, error_api, titulo_lateral
 from app.i18n import t
 
 
@@ -31,12 +31,11 @@ def filtros_laterales(pagina: str) -> None:
 
 
 def detener_con_error(mensaje: str) -> None:
-    """Muestra el error amable, un botón para reintentar, el aviso legal y detiene la página."""
+    """Muestra el error amable, un botón para reintentar y detiene la página."""
     error_api(mensaje)
     if st.button(t("comun.reintentar"), key="reintentar_api", icon=":material/refresh:"):
         api.limpiar_cache()
         st.rerun()
-    aviso()
     st.stop()
 
 

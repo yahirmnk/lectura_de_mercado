@@ -608,7 +608,10 @@ class APIFalsa:
                 raise api.ErrorAPI("El backtest aún no se ha generado.", 503)
             if self.codigo_estrategia == 422 or params.get("moneda") not in ("MXN", "USD"):
                 raise api.ErrorAPI("Ticker fuera del backtest.", 422)
-            return backtest(params.get("ticker") or "^GSPC", params["moneda"])
+            datos = backtest(params.get("ticker") or "^GSPC", params["moneda"])
+            if params.get("idioma") == "en":
+                datos["conclusion"] = "Test conclusion: on test it ties with buy-and-hold."
+            return datos
         if ruta == "/explicacion":
             cuerpo = dict(kwargs["json"])
             self.cuerpos_explicacion.append(cuerpo)

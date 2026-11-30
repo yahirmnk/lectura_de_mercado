@@ -21,7 +21,6 @@ from app.components.pagina import estado_api  # noqa: E402
 from app.components.theme import (  # noqa: E402
     TEMA_PREDETERMINADO,
     aviso_fijo,
-    aviso_legal,
     cargar_tema,
     insignia,
     titulo_lateral,
@@ -159,7 +158,6 @@ with st.sidebar:
         f'<div class="pa-badges pa-estado">{" ".join(insignias_estado)}</div>',
         unsafe_allow_html=True,
     )
-    st.caption(aviso_legal())
 
 sincronizar_url()
 aviso_fijo()

@@ -351,13 +351,8 @@ def titulo_lateral(titulo: str) -> None:
     st.markdown(f'<div class="pa-section pa-side">{escape(titulo)}</div>', unsafe_allow_html=True)
 
 
-def aviso() -> None:
-    """Aviso legal al pie de la página."""
-    st.markdown(f'<div class="pa-disclaimer">{escape(aviso_legal())}</div>', unsafe_allow_html=True)
-
-
 def aviso_fijo() -> None:
-    """Aviso legal fijo en la parte inferior de la ventana (visible en todas las páginas)."""
+    """Aviso legal fijo en la parte inferior de la ventana: única copia, en todas las páginas."""
     st.markdown(
         f'<div class="pa-disclaimer-fijo" role="note">{escape(aviso_legal())}</div>',
         unsafe_allow_html=True,

@@ -18,7 +18,7 @@ from app.components.formato import (
 )
 from app.components.graficas import inflacion_vs_cetes, poder_compra
 from app.components.pagina import cargar, filtros_laterales, iniciar
-from app.components.theme import aviso, grafica, kpi, nota, seccion, ticker
+from app.components.theme import grafica, kpi, nota, seccion, ticker
 from app.i18n import t, traducir_api
 
 iniciar(t("inicio.subtitulo"))
@@ -171,4 +171,3 @@ for col, n, destino in (
 
 if mercado.get("fuente"):
     st.caption(t("inicio.fuente", fuente=traducir_api(mercado.get("fuente", ""))))
-aviso()

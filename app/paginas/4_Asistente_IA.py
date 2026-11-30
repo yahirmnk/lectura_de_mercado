@@ -23,7 +23,7 @@ from app.components.formato import (
     texto_sesgo,
 )
 from app.components.pagina import cargar, filtros_laterales, iniciar
-from app.components.theme import aviso, insignia, insignias, kpi, nota, seccion
+from app.components.theme import insignia, insignias, kpi, nota, seccion
 from app.i18n import idioma, t
 
 iniciar(t("asis.subtitulo"))
@@ -40,6 +40,8 @@ with st.sidebar:
         placeholder=t("asis.todos"),
         key="asis_filtro",
     )
+    # ?sim=<id> abre una simulación guardada (enlace directo; lo usan las capturas).
+    st.session_state.setdefault("asis_id", str(st.query_params.get("sim", "")))
     id_manual = st.text_input(
         t("asis.id"),
         placeholder=t("asis.id_ph"),
@@ -88,13 +90,11 @@ if not historial:
                 sim_nueva = cargar(api.simular_en_sesion, monto, plazo, inst)
                 st.session_state["ultima_simulacion_id"] = sim_nueva["id"]
                 st.rerun()
-    aviso()
     st.stop()
 
 visibles = [h for h in historial if not filtro_inst or h["instrumento"] in filtro_inst]
 if not visibles:
     nota(t("asis.sin_coincidencias"), "aviso")
-    aviso()
     st.stop()
 
 ids = [h["id"] for h in visibles]
@@ -168,4 +168,3 @@ st.caption(pie)
 if st.button(t("asis.regenerar"), icon=":material/autorenew:"):
     api.explicar.clear()
     st.rerun()
-aviso()

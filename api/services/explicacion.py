@@ -297,6 +297,8 @@ def explicar(
             try:
                 return explicacion_llm(resultado, settings, modelo, idioma), "llm", modelo
             except Exception as exc:  # noqa: BLE001 - límite, red o error: siguiente opción
-                log.warning("Falló Gemini (%s): %s", modelo, type(exc).__name__)
+                log.warning(
+                    "Falló Gemini (%s): %s %s", modelo, type(exc).__name__, getattr(exc, "code", "")
+                )
         log.warning("Ningún modelo de Gemini respondió; se usa la plantilla.")
     return explicacion_plantilla(resultado, settings, idioma), "plantilla", None

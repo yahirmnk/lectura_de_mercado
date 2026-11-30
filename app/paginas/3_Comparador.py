@@ -37,7 +37,7 @@ from app.components.graficas import (
     rango_escenarios,
 )
 from app.components.pagina import cargar, detener_con_error, filtros_laterales, iniciar
-from app.components.theme import aviso, grafica, kpi, nota, nota_servicio_es, seccion
+from app.components.theme import grafica, kpi, nota, nota_servicio_es, seccion
 from app.i18n import nombre_instrumento, t
 
 PREDETERMINADOS = ["SPY", "QQQ", "CETES28"]
@@ -81,7 +81,6 @@ with st.sidebar:
 disponibles = filtrar_instrumentos(catalogo, perfiles, tipos)
 if not disponibles:
     nota(t("comp.ninguno"), "aviso")
-    aviso()
     st.stop()
 claves_disp = [i["clave"] for i in disponibles]
 
@@ -184,7 +183,6 @@ else:
                     "info",
                     t("sim.corto_no_disp_t"),
                 )
-                aviso()
                 st.stop()
         else:
             sims = [
@@ -267,4 +265,3 @@ with der:
     else:
         nota(t("comp.km_no"), "aviso")
 nota(t("comp.mapa_nota", leyenda=leyenda_perfiles(perfiles_catalogo(disponibles))), "info")
-aviso()

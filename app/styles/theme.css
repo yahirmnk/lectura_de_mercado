@@ -240,10 +240,6 @@ section[data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: var(--p
 .pa-explicacion { font-size: 1.02rem; line-height: 1.7; }
 
 /* ---------- Aviso legal ---------- */
-.pa-disclaimer {
-  color: var(--pa-muted); font-size: .76rem; border-top: 1px solid var(--pa-border);
-  padding-top: .7rem; margin-top: 1.8rem;
-}
 .pa-disclaimer-fijo {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 999990; text-align: center;
   font-size: .74rem; color: var(--pa-text) !important; padding: .38rem 1rem;

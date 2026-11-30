@@ -120,11 +120,23 @@ MENSAJE_BACKTEST_NO_DISPONIBLE = (
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def backtest_estrategia(ticker: str = "^GSPC", moneda: str = "MXN") -> dict[str, Any]:
-    """GET /estrategia/backtest (curvas, métricas y rejilla de la estrategia P10)."""
+def _backtest(ticker: str, moneda: str, idioma_texto: str) -> dict[str, Any]:
+    """GET /estrategia/backtest (el idioma de la conclusión forma parte de la llave)."""
     return solicitar(
-        "GET", "/estrategia/backtest", params={"ticker": ticker, "moneda": moneda.upper()}
+        "GET",
+        "/estrategia/backtest",
+        params={"ticker": ticker, "moneda": moneda.upper(), "idioma": idioma_texto},
     )
+
+
+def backtest_estrategia(
+    ticker: str = "^GSPC", moneda: str = "MXN", idioma_texto: str | None = None
+) -> dict[str, Any]:
+    """Curvas, métricas, rejilla y conclusión (en el idioma activo) de la estrategia P10."""
+    return _backtest(ticker, moneda, idioma_texto or idioma())
+
+
+backtest_estrategia.clear = _backtest.clear  # type: ignore[attr-defined]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)

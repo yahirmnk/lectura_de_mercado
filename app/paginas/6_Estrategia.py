@@ -31,7 +31,6 @@ from app.components.estrategia import (
 from app.components.formato import fecha_texto, markdown_seguro, numero, pct
 from app.components.pagina import detener_con_error, filtros_laterales, iniciar
 from app.components.theme import (
-    aviso,
     grafica,
     insignia,
     insignias,
@@ -51,9 +50,8 @@ VEREDICTO_KPI = {
 
 
 def no_disponible(mensaje: str, titulo: str | None = None) -> None:
-    """Nota amable cuando no hay backtest, el aviso legal y detiene la página."""
+    """Nota amable cuando no hay backtest y detiene la página."""
     nota(mensaje, "aviso", titulo or t("est.no_disp_t"))
-    aviso()
     st.stop()
 
 
@@ -192,8 +190,8 @@ if es_filtro_estres(datos):
     nota(t("est.clave_filtro"), "sube", t("est.clave_t"), destacada=True)
 else:
     nota(t("est.clave_timing"), "aviso", t("est.clave_t"), destacada=True)
-if datos.get("conclusion"):
-    nota(nota_servicio_es(datos["conclusion"]), "info", t("est.conclusion_t"))
+if datos.get("conclusion"):  # la API la devuelve en el idioma pedido (vacía si no puede)
+    nota(datos["conclusion"], "info", t("est.conclusion_t"))
 
 # --- Curva de capital ---
 seccion(t("est.curva_t", p=etiqueta_periodo(periodo)))
@@ -245,5 +243,3 @@ with st.expander(t("est.supuestos_t"), expanded=False, icon=":material/info:"):
             f"{markdown_seguro(nota_servicio_es(str(datos['nota_adr008'])).replace(chr(10), ' '))}"
         )
     st.markdown("\n".join(lineas))
-
-aviso()

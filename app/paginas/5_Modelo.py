@@ -37,7 +37,6 @@ from app.components.graficas import (
 )
 from app.components.pagina import cargar, filtros_laterales, iniciar
 from app.components.theme import (
-    aviso,
     grafica,
     insignia,
     insignias,
@@ -450,4 +449,3 @@ if km_nuevo and (km_previo.get("metricas_por_k") or km_previo.get("asignacion"))
         st.caption(nota_servicio_es(km_previo.get("justificacion") or ""))
 
 st.caption(t("mod.cob_pie", cob=f"{COBERTURA_NOMINAL:.0%}"))
-aviso()
