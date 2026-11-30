@@ -51,7 +51,7 @@ def test_episodio_de_2009_y_test_sin_salidas() -> None:
     episodios = episodios_fuera(val)
     assert len(episodios) == 1 and episodios[0]["meses"] == 3
     assert texto_episodio(episodios[0]) == (
-        "3 meses en CETES (ene-2009 a mar-2009; señal al cierre de dic-2008)"
+        "3 meses en CETES (ene 2009 a mar 2009; señal al cierre de dic 2008)"
     )
     assert episodios_fuera(curva_df(datos["curvas"]["test"])) == []
     assert episodios_fuera(curva_df([])) == []
@@ -121,9 +121,9 @@ def test_curva_ambos_periodos_con_separador_y_sombreado() -> None:
 def test_pagina_carga_con_curva_tabla_y_lectura(api_falsa) -> None:  # noqa: ANN001
     at = _abrir()
     assert not at.exception, [e.value for e in at.exception]
-    assert api_falsa.params_estrategia[-1] == {"ticker": "^GSPC", "moneda": "MXN"}
+    assert api_falsa.params_estrategia[-1] == {"ticker": "^GSPC", "moneda": "MXN", "idioma": "es"}
     html = _html(at)
-    assert AVISO_LEGAL in html
+    assert html.count(AVISO_LEGAL) == 1  # solo la barra fija, sin copia al pie del contenido
     assert "P10 a 1 mes &gt; -13.0%" in html or "P10 a 1 mes > -13.0%" in html
     assert "EMPATA" in html and "nunca se activó" in html  # test: empate
     assert "filtro de estrés extremo, no como market timing" in html
@@ -142,11 +142,11 @@ def test_filtros_cambian_la_peticion(api_falsa) -> None:  # noqa: ANN001
     assert activo.options == ["S&P 500", "Nasdaq"]
     activo.set_value("^IXIC").run()
     assert not at.exception
-    assert api_falsa.params_estrategia[-1] == {"ticker": "^IXIC", "moneda": "MXN"}
+    assert api_falsa.params_estrategia[-1] == {"ticker": "^IXIC", "moneda": "MXN", "idioma": "es"}
     moneda = next(r for r in at.sidebar.radio if r.label == "Moneda")
     moneda.set_value("USD").run()
     assert not at.exception
-    assert api_falsa.params_estrategia[-1] == {"ticker": "^IXIC", "moneda": "USD"}
+    assert api_falsa.params_estrategia[-1] == {"ticker": "^IXIC", "moneda": "USD", "idioma": "es"}
     assert "USD es aproximado" in _html(at)
 
 

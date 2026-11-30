@@ -33,18 +33,26 @@ def _rejilla(resultados: dict[str, Any], ticker: str) -> list[dict[str, Any]]:
     return [{k: f.get(k) for k in CAMPOS_REJILLA} for f in filas]
 
 
-def _conclusion(resultados: dict[str, Any], ticker: str, moneda: str) -> str:
-    """Conclusión con las cifras de la moneda pedida; si no se puede, la guardada (MXN)."""
+def _conclusion(resultados: dict[str, Any], ticker: str, moneda: str, idioma: str = "es") -> str:
+    """Conclusión con las cifras de la moneda e idioma pedidos.
+
+    Si no se puede armar, la guardada (MXN, en español); en inglés, vacía (la interfaz no la
+    muestra en lugar de mostrarla en otro idioma).
+    """
     from ml.estrategia import conclusion_activo
 
     try:
-        return conclusion_activo(resultados, ticker, moneda)
+        return conclusion_activo(resultados, ticker, moneda, idioma)
     except (KeyError, TypeError, ValueError):
+        if idioma == "en":
+            return ""
         return (resultados.get("conclusion") or {}).get(ticker, "")
 
 
-def armar_backtest(resultados: dict[str, Any], ticker: str, moneda: str) -> dict[str, Any]:
-    """Respuesta del backtest para un ticker y una moneda."""
+def armar_backtest(
+    resultados: dict[str, Any], ticker: str, moneda: str, idioma: str = "es"
+) -> dict[str, Any]:
+    """Respuesta del backtest para un ticker, una moneda y un idioma de la conclusión."""
     metricas_t = resultados["metricas"][ticker]
     curvas_t = resultados["curvas"].get(ticker) or {}
     metricas = {}
@@ -67,7 +75,8 @@ def armar_backtest(resultados: dict[str, Any], ticker: str, moneda: str) -> dict
         "curvas": {p: (curvas_t.get(p) or {}).get(moneda) or [] for p in PERIODOS},
         "rejilla_validacion": _rejilla(resultados, ticker),
         "supuestos": {k: str(v) for k, v in (resultados.get("supuestos") or {}).items()},
-        "conclusion": _conclusion(resultados, ticker, moneda),
+        "conclusion": _conclusion(resultados, ticker, moneda, idioma),
+        "idioma": idioma,
         "nota_adr008": resultados.get("nota_adr008"),
         "aviso": AVISO,
     }

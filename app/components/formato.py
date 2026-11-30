@@ -1,9 +1,12 @@
 """Funciones puras de formato y transformación (sin Streamlit, fáciles de probar)."""
 
 import math
+from datetime import date, datetime
 from typing import Any
 
 import pandas as pd
+
+from app.i18n import idioma, nombre_instrumento, t, traducir_api
 
 COBERTURA_NOMINAL = 0.8
 
@@ -103,15 +106,80 @@ def numero(x: float | None, decimales: int = 2) -> str:
 
 
 def plazo_texto(anios: float) -> str:
-    """'1 año', '2.5 años'."""
-    valor = f"{anios:g}"
-    return f"{valor} año" if anios == 1 else f"{valor} años"
+    """'1 año', '2.5 años' (o '1 year', '2.5 years')."""
+    return t("unidad.anio" if anios == 1 else "unidad.anios", n=f"{anios:g}")
 
 
 def meses_texto(meses: int | float) -> str:
-    """'1 mes', '3 meses'."""
-    valor = f"{meses:g}"
-    return f"{valor} mes" if meses == 1 else f"{valor} meses"
+    """'1 mes', '3 meses' (o '1 month', '3 months')."""
+    return t("unidad.mes" if meses == 1 else "unidad.meses", n=f"{meses:g}")
+
+
+MESES_CORTOS_ES = (
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+)
+MESES_CORTOS_EN = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def _a_fecha(valor: Any) -> date | None:
+    """Convierte texto ISO, date, datetime o Timestamp a `date` (None si no se puede)."""
+    if valor is None or valor == "":
+        return None
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    try:
+        marca = pd.Timestamp(str(valor))
+    except (ValueError, TypeError):
+        return None
+    return None if pd.isna(marca) else marca.date()
+
+
+def fecha_texto(valor: Any) -> str:
+    """'27 nov 2026' (es) / 'Nov 27, 2026' (en); sin fecha válida → el texto original o '—'.
+
+    No depende del locale del sistema.
+    """
+    f = _a_fecha(valor)
+    if f is None:
+        return str(valor) if valor else "—"
+    if idioma() == "en":
+        return f"{MESES_CORTOS_EN[f.month - 1]} {f.day}, {f.year}"
+    return f"{f.day} {MESES_CORTOS_ES[f.month - 1]} {f.year}"
+
+
+def mes_anio(valor: Any) -> str:
+    """'nov 2026' (es) / 'Nov 2026' (en)."""
+    f = _a_fecha(valor)
+    if f is None:
+        return str(valor) if valor else "—"
+    meses = MESES_CORTOS_EN if idioma() == "en" else MESES_CORTOS_ES
+    return f"{meses[f.month - 1]} {f.year}"
 
 
 def es_corto(sim: dict[str, Any]) -> bool:
@@ -135,13 +203,13 @@ def eje_tiempo(sim: dict[str, Any]) -> tuple[float, str]:
     Largo plazo → años; 3 meses → meses; 1 mes → semanas.
     """
     if not es_corto(sim):
-        return 1.0, "Años"
+        return 1.0, t("eje.anios")
     meses = sim.get("plazo_meses")
     if not es_numero(meses):
         meses = round(float(sim.get("plazo_anios") or 0) * 12)
     if meses <= 1:
-        return 52.0, "Semanas"
-    return 12.0, "Meses"
+        return 52.0, t("eje.semanas")
+    return 12.0, t("eje.meses")
 
 
 def valor_inflacion(
@@ -213,11 +281,12 @@ def moneda_simulacion(sim: dict[str, Any], inst: dict[str, Any] | None = None) -
 
 
 def texto_sesgo(*fuentes: dict[str, Any] | None) -> str:
-    """`nota_sesgo` de la primera fuente que la traiga, o el texto por defecto."""
+    """`nota_sesgo` de la primera fuente que la traiga (traducida si es el texto fijo de la
+    API), o el texto por defecto en el idioma activo."""
     for f in fuentes:
         if f and isinstance(f.get("nota_sesgo"), str) and f["nota_sesgo"].strip():
-            return f["nota_sesgo"].strip()
-    return NOTA_SESGO_PREDETERMINADA
+            return traducir_api(f["nota_sesgo"].strip())
+    return t("sesgo.predeterminada")
 
 
 def sugerencia_referencia(claves: list[str], monedas: list[str]) -> str:
@@ -226,10 +295,10 @@ def sugerencia_referencia(claves: list[str], monedas: list[str]) -> str:
     mxn = [c for c, m in zip(claves, monedas, strict=True) if m == "MXN"]
     partes = []
     if usd:
-        partes.append(f"{', '.join(usd)} contra el S&P 500 o el Nasdaq (SPY o QQQ)")
+        partes.append(t("sugerencia.usd", claves=", ".join(usd)))
     if mxn:
-        partes.append(f"{', '.join(mxn)} contra CETES 28 y la inflación")
-    return "Sugerencia: compara " + " y ".join(partes) + "." if partes else ""
+        partes.append(t("sugerencia.mxn", claves=", ".join(mxn)))
+    return t("sugerencia.texto", partes=t("comun.y").join(partes)) if partes else ""
 
 
 def perfiles_catalogo(catalogo: list[dict[str, Any]]) -> list[str]:
@@ -239,15 +308,38 @@ def perfiles_catalogo(catalogo: list[dict[str, Any]]) -> list[str]:
     return conocidos + sorted(presentes - set(ORDEN_PERFILES))
 
 
+def perfil_texto(perfil: str | None) -> str:
+    """Nombre del perfil en el idioma activo ('moderado' → 'moderate'); desconocido = igual."""
+    if not perfil:
+        return "—"
+    clave = f"perfil.{perfil}"
+    texto = t(clave)
+    return perfil if texto == clave else texto
+
+
 def nombre_perfil(perfil: str) -> str:
-    """'moderado-conservador' → 'Moderado-conservador'."""
-    return perfil[:1].upper() + perfil[1:] if perfil else perfil
+    """'moderado-conservador' → 'Moderado-conservador' (traducido al idioma activo)."""
+    texto = perfil_texto(perfil) if perfil else perfil
+    return texto[:1].upper() + texto[1:] if texto else texto
+
+
+def nombre_tipo(tipo: str) -> str:
+    """'accion' → 'Acción individual' / 'Single stock'."""
+    clave = f"tipo.{tipo}"
+    texto = t(clave)
+    return tipo if texto == clave else texto
+
+
+def nombre_metrica(clave: str) -> str:
+    """Nombre visible de una métrica del modelo ('pinball_media' → 'Pinball media')."""
+    return t(f"metrica.{clave}") if clave in NOMBRES_METRICAS else clave
 
 
 def etiqueta_instrumento(inst: dict[str, Any]) -> str:
     """'SPY · ETF que replica el S&P 500 (USD)'; las acciones llevan «Acción individual»."""
-    extra = " · Acción individual" if es_accion(inst) else ""
-    return f"{inst['clave']} · {inst.get('nombre', '')}{extra} ({inst.get('moneda', '')})"
+    extra = t("inst.sufijo_accion") if es_accion(inst) else ""
+    nombre = nombre_instrumento(inst.get("nombre", ""))
+    return f"{inst['clave']} · {nombre}{extra} ({inst.get('moneda', '')})"
 
 
 def simbolo_ticker(clave: str) -> str:
@@ -284,16 +376,16 @@ def resumen_simulaciones(
         inst = (catalogo or {}).get(s.get("instrumento"))
         filas.append(
             {
-                "Instrumento": s.get("instrumento"),
-                "Moneda": moneda_simulacion(s, inst),
+                t("col.instrumento"): s.get("instrumento"),
+                t("col.moneda"): moneda_simulacion(s, inst),
                 "P10": s.get("p10"),
                 "P50": s.get("p50"),
                 "P90": s.get("p90"),
-                "Rend. P10": rt.get("p10"),
-                "Rend. P50": rt.get("p50"),
-                "Rend. P90": rt.get("p90"),
-                "Anual P50": s.get("rendimiento_anualizado_p50"),
-                "Prob. pérdida": s.get("prob_perdida"),
+                t("col.rend_p10"): rt.get("p10"),
+                t("col.rend_p50"): rt.get("p50"),
+                t("col.rend_p90"): rt.get("p90"),
+                t("col.anual_p50"): s.get("rendimiento_anualizado_p50"),
+                t("col.prob_perdida"): s.get("prob_perdida"),
             }
         )
     return pd.DataFrame(filas)
@@ -310,8 +402,8 @@ def mejor_en(clave: str, valor_modelo: float | None, valor_baseline: float | Non
     else:
         dm, db = -direccion * valor_modelo, -direccion * valor_baseline
     if math.isclose(dm, db, rel_tol=1e-9, abs_tol=1e-12):
-        return "■ Empate"
-    return "▲ Modelo" if dm < db else "▼ Baseline"
+        return t("mejor.empate")
+    return t("mejor.modelo") if dm < db else t("mejor.baseline")
 
 
 def tabla_modelo_vs_baseline(
@@ -321,16 +413,16 @@ def tabla_modelo_vs_baseline(
     mod = (metricas_test.get("modelo") or {}).get(grupo) or {}
     base = (metricas_test.get("baseline") or {}).get(grupo) or {}
     filas = []
-    for clave, nombre in NOMBRES_METRICAS.items():
+    for clave in NOMBRES_METRICAS:
         if clave not in mod and clave not in base:
             continue
         vm, vb = mod.get(clave), base.get(clave)
         filas.append(
             {
-                "Métrica": nombre,
-                "Modelo": vm,
-                "Baseline": vb,
-                "Mejor": mejor_en(clave, vm, vb),
+                t("col.metrica"): nombre_metrica(clave),
+                t("col.modelo"): vm,
+                t("col.baseline"): vb,
+                t("col.mejor"): mejor_en(clave, vm, vb),
             }
         )
     return pd.DataFrame(filas)
@@ -374,11 +466,14 @@ def markdown_seguro(texto: str) -> str:
 
 def etiqueta_simulacion(sim: dict[str, Any]) -> str:
     """'SPY · 10,000 USD · 5 años · id 3f2b8c1e' (o '3 meses (corto plazo)')."""
-    moneda = moneda_simulacion(sim)
-    return (
-        f"{sim.get('instrumento')} · {float(sim.get('monto', 0)):,.0f} {moneda} · "
-        f"{plazo_simulacion(sim)}{' (corto plazo)' if es_corto(sim) else ''} · "
-        f"id {str(sim.get('id', ''))[:8]}"
+    return t(
+        "sim.etiqueta",
+        inst=sim.get("instrumento"),
+        monto=f"{float(sim.get('monto', 0)):,.0f}",
+        moneda=moneda_simulacion(sim),
+        plazo=plazo_simulacion(sim),
+        corto=t("sim.corto_sufijo") if es_corto(sim) else "",
+        id=str(sim.get("id", ""))[:8],
     )
 
 
@@ -457,10 +552,19 @@ def alternativas_acciones(acciones: dict[str, Any]) -> dict[str, str]:
     """{acción: 'modelo'|'baseline'} elegida por validación."""
     alt = _primero(acciones, "alternativa_elegida", "alternativa_por_accion", "eleccion")
     salida = dict(alt) if isinstance(alt, dict) else {}
-    for t, d in _test_acciones(acciones).items():
-        if isinstance(d, dict) and d.get("alternativa_elegida") and t not in salida:
-            salida[t] = d["alternativa_elegida"]
+    for tk, d in _test_acciones(acciones).items():
+        if isinstance(d, dict) and d.get("alternativa_elegida") and tk not in salida:
+            salida[tk] = d["alternativa_elegida"]
     return {str(k): str(v) for k, v in salida.items()}
+
+
+def alternativa_texto(alternativa: str | None) -> str:
+    """'modelo' → 'modelo' / 'model' (nombre corto de la alternativa elegida)."""
+    if not alternativa:
+        return "—"
+    clave = f"alt.valor.{alternativa}"
+    texto = t(clave)
+    return alternativa if texto == clave else texto
 
 
 def tabla_acciones_validacion(acciones: dict[str, Any]) -> pd.DataFrame:
@@ -471,11 +575,15 @@ def tabla_acciones_validacion(acciones: dict[str, Any]) -> pd.DataFrame:
     for accion, alts in val.items() if isinstance(val, dict) else []:
         if not isinstance(alts, dict):
             continue
-        fila: dict[str, Any] = {"Acción": "Global (3 acciones)" if accion == "global" else accion}
-        for clave, nombre in NOMBRES_ALTERNATIVAS.items():
-            fila[nombre] = numero((alts.get(clave) or {}).get("pinball_media"), 4)
+        fila: dict[str, Any] = {
+            t("acc.col.accion"): t("acc.global") if accion == "global" else accion
+        }
+        for clave in NOMBRES_ALTERNATIVAS:
+            fila[t(f"alt.{clave}")] = numero((alts.get(clave) or {}).get("pinball_media"), 4)
         elegida = elegidas.get(accion)
-        fila["Elegida en validación"] = f"★ {elegida}" if elegida else "—"
+        fila[t("acc.col.elegida_validacion")] = (
+            f"★ {alternativa_texto(elegida)}" if elegida else "—"
+        )
         filas.append(fila)
     return pd.DataFrame(filas)
 
@@ -504,20 +612,21 @@ def tabla_acciones_test(acciones: dict[str, Any]) -> pd.DataFrame:
     for f in filas_test_acciones(acciones):
         mod, base = f["modelo"], f["baseline"]
         vm, vb = mod.get("pinball_media"), base.get("pinball_media")
-        veredicto = mejor_en("pinball_media", vm, vb) if mod else "■ Usa el baseline"
+        veredicto = mejor_en("pinball_media", vm, vb) if mod else t("acc.usa_baseline")
+        elegida = f"★ {alternativa_texto(f['elegida'])}" if f["elegida"] else "—"
         filas.append(
             {
-                "Acción": f["accion"],
-                "Elegida": f"★ {f['elegida']}" if f["elegida"] else "—",
-                "Pinball · modelo": numero(vm, 4),
-                "Pinball · baseline": numero(vb, 4),
-                "Mejor en test": veredicto,
-                "RMSE · modelo": numero(mod.get("rmse_log"), 4),
-                "RMSE · baseline": numero(base.get("rmse_log"), 4),
-                "R² · modelo": numero(mod.get("r2_log"), 3),
-                "R² · baseline": numero(base.get("r2_log"), 3),
-                "Cobertura · modelo": pct(mod.get("cobertura_p10_p90"), 1),
-                "Cobertura · baseline": pct(base.get("cobertura_p10_p90"), 1),
+                t("acc.col.accion"): f["accion"],
+                t("acc.col.elegida"): elegida,
+                t("acc.col.pinball_modelo"): numero(vm, 4),
+                t("acc.col.pinball_baseline"): numero(vb, 4),
+                t("acc.col.mejor_test"): veredicto,
+                t("acc.col.rmse_modelo"): numero(mod.get("rmse_log"), 4),
+                t("acc.col.rmse_baseline"): numero(base.get("rmse_log"), 4),
+                t("acc.col.r2_modelo"): numero(mod.get("r2_log"), 3),
+                t("acc.col.r2_baseline"): numero(base.get("r2_log"), 3),
+                t("acc.col.cob_modelo"): pct(mod.get("cobertura_p10_p90"), 1),
+                t("acc.col.cob_baseline"): pct(base.get("cobertura_p10_p90"), 1),
             }
         )
     return pd.DataFrame(filas)
@@ -530,27 +639,18 @@ def lectura_acciones(acciones: dict[str, Any]) -> list[str]:
         a, mod, base = f["accion"], f["modelo"], f["baseline"]
         vm, vb = mod.get("pinball_media"), base.get("pinball_media")
         if f["elegida"] == "baseline" or not mod:
-            lineas.append(
-                f"■ {a}: usa el baseline histórico propio, porque el modelo no lo superó en "
-                f"validación (pinball de test del baseline: {numero(vb, 4)})."
-            )
+            lineas.append(t("acc.lectura.baseline", a=a, vb=numero(vb, 4)))
             continue
         veredicto = mejor_en("pinball_media", vm, vb)
+        vm_t, vb_t = numero(vm, 4), numero(vb, 4)
         if veredicto.startswith("▲"):
             mejora = (1 - vm / vb) if es_numero(vb) and vb else None
-            lineas.append(
-                f"▲ {a}: el modelo supera a su baseline en el test único (pinball "
-                f"{numero(vm, 4)} vs {numero(vb, 4)}, {pct(mejora, 0)} menos de error)."
-            )
+            lineas.append(t("acc.lectura.gana", a=a, vm=vm_t, vb=vb_t, mejora=pct(mejora, 0)))
         elif veredicto.startswith("▼"):
             peor = (vm / vb - 1) if es_numero(vb) and vb else None
-            lineas.append(
-                f"▼ {a}: el modelo se eligió en validación, pero en el test único pierde "
-                f"contra el baseline (pinball {numero(vm, 4)} vs {numero(vb, 4)}, "
-                f"{pct(peor, 0)} más de error). Se reporta tal cual y no se reajusta."
-            )
+            lineas.append(t("acc.lectura.pierde", a=a, vm=vm_t, vb=vb_t, peor=pct(peor, 0)))
         else:
-            lineas.append(f"■ {a}: modelo y baseline empatan en el test único.")
+            lineas.append(t("acc.lectura.empate", a=a))
     return lineas
 
 

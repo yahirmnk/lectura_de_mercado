@@ -38,7 +38,7 @@ def _simular(at: AppTest, instrumento: str) -> AppTest:
     """Elige `instrumento` en el formulario del Simulador y presiona «Simular»."""
     caja = next(s for s in at.selectbox if s.label == "Instrumento")
     caja.set_value(instrumento)
-    next(b for b in at.button if b.label == "▶ Simular").click()
+    next(b for b in at.button if b.label == "Simular").click()
     at.run()
     return at
 
@@ -82,7 +82,7 @@ def test_simulador_walmex_en_mxn_con_nota_de_sesgo(api_falsa) -> None:  # noqa: 
     assert "sesgo de supervivencia y riesgo concentrado" in html.lower()
     assert DESTACADA in html
     assert "WALMEX.MX contra CETES 28 y la inflación" in html
-    assert "⚠ Acción individual" in html and "Año 1: modelo ML" in html
+    assert "Acción individual" in html and "Año 1: modelo ML" in html
     assert "Monto a invertir (MXN)" in [n.label for n in at.number_input]
     tabla = at.dataframe[0].value
     assert "Valor final (MXN)" in tabla.columns
@@ -150,7 +150,7 @@ def test_simulador_api_vieja_sin_acciones(api_falsa) -> None:  # noqa: ANN001
 def _comparar(at: AppTest, claves: list[str]) -> AppTest:
     """Elige instrumentos en el Comparador y presiona «Comparar»."""
     next(m for m in at.main.multiselect if m.label == "Instrumentos a comparar").set_value(claves)
-    next(b for b in at.button if b.label == "▶ Comparar").click()
+    next(b for b in at.button if b.label == "Comparar").click()
     at.run()
     return at
 

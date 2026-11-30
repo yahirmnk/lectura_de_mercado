@@ -214,3 +214,110 @@ def test_comparador_horizonte_corto(api_falsa) -> None:  # noqa: ANN001
     assert not at.exception
     assert "3 meses · corto plazo" in _html(at)
     assert all(c.get("horizonte") == "corto_3m" for c in api_falsa.cuerpos_simulacion[-3:])
+
+
+# --- Idioma y modo (estética) ---
+
+AVISO_EN = "Educational tool. Not financial advice."
+
+
+def _abrir_con(pagina: str, **params: str) -> AppTest:
+    """Corre la app con query params (?idioma=en&tema=claro) y navega a `pagina`."""
+    at = AppTest.from_file(MAIN, default_timeout=60)
+    for clave, valor in params.items():
+        at.query_params[clave] = valor
+    at.run()
+    if pagina != PAGINAS[0]:
+        at.switch_page(pagina)
+        at.run()
+    return at
+
+
+@pytest.mark.parametrize("pagina", PAGINAS)
+def test_paginas_en_ingles_y_modo_claro(api_falsa, pagina: str) -> None:  # noqa: ANN001
+    at = _abrir_con(pagina, idioma="en", tema="claro")
+    assert not at.exception, [e.value for e in at.exception]
+    html = _html(at)
+    assert AVISO_EN in html and AVISO_LEGAL not in html
+    assert "--pa-bg:#F5F4FA" in html  # variables del modo claro
+    assert at.session_state["idioma"] == "en" and at.session_state["tema"] == "claro"
+
+
+def test_preferencias_persisten_al_cambiar_de_pagina(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con(PAGINAS[0], idioma="en")
+    assert "Your savings" in _html(at)
+    at.switch_page("paginas/2_Simulador.py")
+    at.run()
+    assert not at.exception
+    html = _html(at)
+    assert "Result · SPY" in html and AVISO_EN in html
+    assert _radio_horizonte_en(at).value == "largo_12m"
+
+
+def _radio_horizonte_en(at: AppTest):  # noqa: ANN202 - elemento de AppTest
+    """Radio «Projection horizon» (inglés)."""
+    return next(r for r in at.radio if r.label == "Projection horizon")
+
+
+def test_interruptor_de_modo_cambia_las_variables(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con(PAGINAS[0])
+    assert "--pa-bg:#0A0A0F" in _html(at)  # oscuro por defecto
+    interruptor = next(t for t in at.sidebar.toggle if t.label == "Modo oscuro")
+    assert interruptor.value is True
+    interruptor.set_value(False).run()
+    assert not at.exception
+    assert "--pa-bg:#F5F4FA" in _html(at)
+    assert at.session_state["tema"] == "claro"
+    at.switch_page("paginas/5_Modelo.py")
+    at.run()
+    assert "--pa-bg:#F5F4FA" in _html(at)  # se mantiene al cambiar de página
+
+
+def test_asistente_pide_la_explicacion_en_ingles(api_falsa) -> None:  # noqa: ANN001
+    api_falsa.fuente_explicacion = "llm"
+    at = _abrir_con("paginas/2_Simulador.py", idioma="en")
+    at.switch_page("paginas/4_Asistente_IA.py")
+    at.run()
+    assert not at.exception
+    assert api_falsa.cuerpos_explicacion[-1]["idioma"] == "en"
+    html = _html(at)
+    assert "AI-generated (Gemini)" in html
+    assert "If you invest" in at.chat_message[0].markdown[0].value
+
+
+def test_cache_de_explicacion_distingue_idioma(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir("paginas/2_Simulador.py")
+    at.switch_page("paginas/4_Asistente_IA.py")
+    at.run()
+    assert api_falsa.cuerpos_explicacion[-1]["idioma"] == "es"
+    assert "Explicación automática (plantilla)" in _html(at)
+    at.session_state["idioma"] = "en"
+    at.run()
+    assert not at.exception
+    assert [c["idioma"] for c in api_falsa.cuerpos_explicacion] == ["es", "en"]
+    assert "Automatic explanation (template)" in _html(at)
+
+
+def test_api_caida_en_ingles(api_caida) -> None:  # noqa: ANN001
+    at = _abrir_con(PAGINAS[0], idioma="en")
+    assert not at.exception
+    html = _html(at)
+    assert "We could not connect" in html and "OFFLINE" in html and AVISO_EN in html
+
+
+@pytest.mark.parametrize("pagina", PAGINAS)
+def test_aviso_legal_una_sola_vez(pagina: str, api_falsa) -> None:  # noqa: ANN001
+    """Solo la barra fija lleva el aviso: sin copia al pie del contenido ni en la barra lateral."""
+    at = _abrir_con(pagina)
+    assert not at.exception, [e.value for e in at.exception]
+    assert _html(at).count(AVISO_LEGAL) == 1
+    assert all(AVISO_LEGAL not in c.value for c in at.caption)
+
+
+def test_estrategia_en_ingles_conclusion_de_la_api_en_ingles(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con("paginas/6_Estrategia.py", idioma="en")
+    assert not at.exception, [e.value for e in at.exception]
+    assert api_falsa.params_estrategia[-1]["idioma"] == "en"
+    html = _html(at)
+    assert "Test conclusion: on test it ties with buy-and-hold." in html
+    assert "Conclusión de prueba" not in html

@@ -1,6 +1,6 @@
 """Router del backtest histórico de la estrategia P10 (Mejora 3, ADR-008)."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -50,6 +50,9 @@ def backtest(
         ),
     ] = None,
     moneda: Annotated[Moneda, Query(description="Moneda de las métricas y curvas.")] = "MXN",
+    idioma: Annotated[
+        Literal["es", "en"], Query(description="Idioma de la conclusión (es | en).")
+    ] = "es",
 ) -> BacktestOut:
     """Métricas, curvas y rejilla del backtest para un ticker y una moneda."""
     if estado.estrategia is None:
@@ -61,4 +64,4 @@ def backtest(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Ticker '{ticker}' fuera del backtest. Opciones: {activos}.",
         )
-    return BacktestOut.model_validate(armar_backtest(estado.estrategia, elegido, moneda))
+    return BacktestOut.model_validate(armar_backtest(estado.estrategia, elegido, moneda, idioma))

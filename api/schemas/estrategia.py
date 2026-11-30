@@ -135,6 +135,10 @@ class BacktestOut(BaseModel):
         "si viniera como lista se filtra por la columna `ticker` cuando existe).",
     )
     supuestos: dict[str, str] = {}
-    conclusion: str
+    conclusion: str = Field(
+        description="Conclusión automática en el idioma pedido (vacía si no se pudo armar en "
+        "inglés)."
+    )
+    idioma: Literal["es", "en"] = "es"
     nota_adr008: str | None = None
     aviso: str = AVISO

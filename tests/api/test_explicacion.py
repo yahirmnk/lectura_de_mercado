@@ -191,3 +191,59 @@ def test_plantilla_horizonte_corto_en_meses() -> None:
     assert "durante 3 meses" in texto and "0.25" not in texto
     datos = servicio.datos_para_llm(resultado, Settings(_env_file=None))
     assert datos["horizonte"] == "corto_3m" and datos["plazo_meses"] == 3
+
+
+# --- Idioma (es | en) ---
+
+
+def test_plantilla_en_ingles(client: TestClient, sim_id: str) -> None:
+    from api.schemas.comun import AVISO_EN
+
+    r = client.post("/explicacion", json={"simulacion_id": sim_id, "idioma": "en"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["idioma"] == "en" and d["aviso"] == AVISO_EN
+    assert d["texto"].startswith("If you invest") and "3 years" in d["texto"]
+    assert "dividends" in d["texto"]  # nota de moneda traducida
+    assert AVISO_EN in d["texto"] and AVISO not in d["texto"]
+    assert "escenario" not in d["texto"]
+
+
+def test_idioma_por_defecto_es_y_invalido_422(client: TestClient, sim_id: str) -> None:
+    d = client.post("/explicacion", json={"simulacion_id": sim_id}).json()
+    assert d["idioma"] == "es" and d["aviso"] == AVISO
+    r = client.post("/explicacion", json={"simulacion_id": sim_id, "idioma": "fr"})
+    assert r.status_code == 422
+
+
+def test_plantilla_en_ingles_accion_y_corto() -> None:
+    resultado = {
+        "instrumento": "NVDA",
+        "tipo": "accion",
+        "monto": 1000,
+        "plazo_anios": 0.25,
+        "horizonte": "corto_3m",
+        "plazo_meses": 3,
+        "p10": 900,
+        "p50": 1020,
+        "p90": 1150,
+        "prob_perdida": 0.4,
+    }
+    texto = servicio.explicacion_plantilla(resultado, Settings(_env_file=None), "en")
+    assert "3 months" in texto and "Survivorship bias." in texto
+    assert "sesgo" not in texto.lower()
+
+
+def test_llm_en_ingles_usa_prompt_en(
+    client: TestClient, sim_id: str, settings_api: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.schemas.comun import AVISO_EN
+
+    _con_llave(settings_api)
+    falso = ClienteFalso("The central scenario is about 12,900 USD.")
+    monkeypatch.setattr(servicio, "_crear_cliente", lambda s: falso)
+    d = client.post("/explicacion", json={"simulacion_id": sim_id, "idioma": "en"}).json()
+    assert d["fuente"] == "llm" and d["texto"].endswith(AVISO_EN)
+    llamada = falso.llamadas[0]
+    assert "plain and simple English" in llamada["config"].system_instruction
+    assert llamada["contents"].startswith("Explain this simulation result")

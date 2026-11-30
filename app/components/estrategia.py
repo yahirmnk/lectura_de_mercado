@@ -11,8 +11,9 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from app.components.formato import es_numero, numero, pct
-from app.components.theme import COLORES, estilo_figura
+from app.components.formato import es_numero, mes_anio, numero, pct
+from app.components.theme import COLORES, estilo_figura, formato_fecha_plotly
+from app.i18n import t
 
 NOMBRES_ACTIVO = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq"}
 ACTIVOS_PREDETERMINADOS = ("^GSPC", "^IXIC")
@@ -29,7 +30,7 @@ SERIES = {
     "cetes": "100 % CETES",
 }
 HORIZONTES_TEXTO = {"1m": "1 mes", "3m": "3 meses"}
-MESES_CORTOS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+HORIZONTES_MESES = {"1m": 1, "3m": 3}
 
 # Métrica → (nombre visible, dirección "mejor": +1 mayor, -1 menor, 0 sin juicio, formato).
 METRICAS_TABLA: dict[str, tuple[str, int, str]] = {
@@ -48,13 +49,31 @@ MAX_OPERACIONES_FILTRO = 2.0  # operaciones/año que todavía se leen como "filt
 
 
 def nombre_activo(ticker: str) -> str:
-    """'^GSPC' → 'S&P 500' (nombres genéricos en español)."""
+    """'^GSPC' → 'S&P 500' (nombres genéricos)."""
     return NOMBRES_ACTIVO.get(ticker, ticker)
 
 
+def nombre_periodo(periodo: str) -> str:
+    """'validacion' → 'Validación' / 'Validation'."""
+    return t(f"est.nombre.{periodo}") if periodo in NOMBRES_PERIODO else periodo
+
+
+def etiqueta_periodo(periodo: str) -> str:
+    """Etiqueta del selector de periodo en el idioma activo."""
+    return t(f"est.periodo.{periodo}") if periodo in PERIODOS else periodo
+
+
+def nombre_serie(serie: str) -> str:
+    """'comprar_mantener' → 'Comprar y mantener' / 'Buy and hold'."""
+    return t(f"est.serie.{serie}") if serie in SERIES else serie
+
+
 def horizonte_texto(horizonte: str | None) -> str:
-    """'1m' → '1 mes'."""
-    return HORIZONTES_TEXTO.get(horizonte or "", horizonte or "—")
+    """'1m' → '1 mes' / '1 month'."""
+    meses = HORIZONTES_MESES.get(horizonte or "")
+    if meses is None:
+        return horizonte or "—"
+    return t("unidad.mes" if meses == 1 else "unidad.meses", n=meses)
 
 
 def periodos_seleccionados(periodo: str) -> list[str]:
@@ -63,9 +82,8 @@ def periodos_seleccionados(periodo: str) -> list[str]:
 
 
 def mes_texto(fecha: Any) -> str:
-    """'2009-01-30' → 'ene-2009'."""
-    f = pd.Timestamp(fecha)
-    return f"{MESES_CORTOS[f.month - 1]}-{f.year}"
+    """'2009-01-30' → 'ene 2009' / 'Jan 2009'."""
+    return mes_anio(fecha)
 
 
 def fraccion_meses(valor: Any) -> float | None:
@@ -121,15 +139,17 @@ def episodios_fuera(df: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 def texto_episodio(ep: dict[str, Any]) -> str:
-    """'3 meses en CETES (ene-2009 a mar-2009; señal al cierre de dic-2008)'."""
+    """'3 meses en CETES (ene 2009 a mar 2009; señal al cierre de dic 2008)'."""
     meses = ep["meses"]
     rango = (
         mes_texto(ep["desde"])
         if meses == 1
-        else f"{mes_texto(ep['desde'])} a {mes_texto(ep['hasta'])}"
+        else t("est.rango", a=mes_texto(ep["desde"]), b=mes_texto(ep["hasta"]))
     )
-    unidad = "mes" if meses == 1 else "meses"
-    return f"{meses} {unidad} en CETES ({rango}; señal al cierre de {mes_texto(ep['senal_desde'])})"
+    unidad = t("est.unidad.mes" if meses == 1 else "est.unidad.meses")
+    return t(
+        "est.episodio", n=meses, unidad=unidad, rango=rango, senal=mes_texto(ep["senal_desde"])
+    )
 
 
 def comparar(valor: Any, referencia: Any, direccion: int, tol: float = TOLERANCIA) -> str:
@@ -138,8 +158,8 @@ def comparar(valor: Any, referencia: Any, direccion: int, tol: float = TOLERANCI
         return ""
     diferencia = (valor - referencia) * direccion
     if abs(valor - referencia) <= tol:
-        return "= igual"
-    return "▲ mejor" if diferencia > 0 else "▼ peor"
+        return t("est.cmp.igual")
+    return t("est.cmp.mejor") if diferencia > 0 else t("est.cmp.peor")
 
 
 def formato_metrica(valor: Any, tipo: str) -> str:
@@ -163,9 +183,10 @@ def tabla_metricas(periodo: dict[str, Any] | None) -> pd.DataFrame:
     periodo = periodo or {}
     ref = periodo.get("comprar_mantener") or {}
     filas = []
-    for clave, (nombre, direccion, tipo) in METRICAS_TABLA.items():
-        fila: dict[str, str] = {"Métrica": nombre}
-        for serie, etiqueta in SERIES.items():
+    for clave, (_, direccion, tipo) in METRICAS_TABLA.items():
+        fila: dict[str, str] = {t("col.metrica"): t(f"est.metrica.{clave}")}
+        for serie in SERIES:
+            etiqueta = nombre_serie(serie)
             datos = periodo.get(serie) or {}
             valor = datos.get(clave)
             texto = formato_metrica(valor, tipo)
@@ -207,11 +228,11 @@ def _vs_cetes(periodo: dict[str, Any]) -> str:
     if not all(es_numero(x) for x in (c, e, b)):
         return ""
     if e > c and b > c:
-        return f"Ambas superan a CETES ({pct(c, 2)} anual)."
+        return t("est.cetes.ambas", c=pct(c, 2))
     if e <= c and b <= c:
-        return f"Ninguna supera a CETES ({pct(c, 2)} anual) en este periodo."
-    ganadora = SERIES["estrategia"] if e > c else SERIES["comprar_mantener"]
-    return f"Solo «{ganadora}» supera a CETES ({pct(c, 2)} anual)."
+        return t("est.cetes.ninguna", c=pct(c, 2))
+    ganadora = nombre_serie("estrategia" if e > c else "comprar_mantener")
+    return t("est.cetes.solo", g=ganadora, c=pct(c, 2))
 
 
 def lectura_periodo(
@@ -229,43 +250,38 @@ def lectura_periodo(
     b = periodo.get("comprar_mantener") or {}
     v = veredicto(periodo)
     if v == "sin datos":
-        return f"{nombre}: el backtest no trae métricas para este periodo.", "aviso"
+        return t("est.lec.sin", p=nombre), "aviso"
     episodios = episodios_fuera(curva)
-    rango = f"{periodo.get('inicio') or '—'} → {periodo.get('fin') or '—'}"
-    partes = [f"{nombre} ({rango}, {periodo.get('n_meses') or len(curva) or '—'} meses):"]
-    detalle = (
-        f"Sharpe {numero(e.get('sharpe'))} vs {numero(b.get('sharpe'))}; caída máxima "
-        f"{pct(e.get('caida_maxima'), 1)} vs {pct(b.get('caida_maxima'), 1)}."
+    rango = f"{mes_texto(periodo['inicio']) if periodo.get('inicio') else '—'} → " + (
+        mes_texto(periodo["fin"]) if periodo.get("fin") else "—"
     )
-    if v == "empata":
-        partes.append("■ la estrategia EMPATA con comprar y mantener.")
-    elif v == "gana":
-        partes.append("▲ la estrategia le GANA a comprar y mantener.")
-    else:
-        partes.append("▼ la estrategia PIERDE contra comprar y mantener.")
+    partes = [
+        t("est.lec.cabecera", p=nombre, rango=rango, n=periodo.get("n_meses") or len(curva) or "—")
+    ]
+    detalle = t(
+        "est.lec.detalle",
+        se=numero(e.get("sharpe")),
+        sb=numero(b.get("sharpe")),
+        ce=pct(e.get("caida_maxima"), 1),
+        cb=pct(b.get("caida_maxima"), 1),
+    )
+    partes.append(t({"empata": "est.lec.empata", "gana": "est.lec.gana"}.get(v, "est.lec.pierde")))
     partes.append(detalle)
     if not episodios:
         if fraccion_meses(e.get("pct_meses_invertido")) in (None, 1.0) or not len(curva):
-            partes.append(
-                "La señal nunca se activó: estuvo 100 % invertida todo el periodo, por eso "
-                "las dos curvas son la misma."
-            )
+            partes.append(t("est.lec.nunca"))
     elif len(episodios) == 1:
-        partes.append(f"Salió del mercado una sola vez: {texto_episodio(episodios[0])}.")
+        partes.append(t("est.lec.una", ep=texto_episodio(episodios[0])))
         if v != "empata":
-            partes.append("Toda la diferencia viene de ese episodio.")
+            partes.append(t("est.lec.diferencia"))
     else:
         meses = sum(ep["meses"] for ep in episodios)
         partes.append(
-            f"Salió del mercado {len(episodios)} veces ({meses} meses en CETES en total); la "
-            f"primera: {texto_episodio(episodios[0])}."
+            t("est.lec.varias", n=len(episodios), m=meses, ep=texto_episodio(episodios[0]))
         )
     partes.append(_vs_cetes(periodo))
     if es_validacion and v == "gana":
-        partes.append(
-            "Ojo: esta ventaja está sobreestimada, porque el umbral se eligió con este mismo "
-            "periodo; la prueba justa es el test."
-        )
+        partes.append(t("est.lec.ojo"))
     tipo = {"empata": "info", "gana": "sube", "pierde": "baja"}[v]
     return " ".join(p for p in partes if p), tipo
 
@@ -306,10 +322,11 @@ def _rgba(hex_color: str, alfa: float) -> str:
     return f"rgba({r},{g},{b},{alfa})"
 
 
+# Serie → (clave de color de la paleta activa, guion, ancho).
 ESTILO_SERIE = {
-    "estrategia": (COLORES["acento"], "solid", 3.0),
-    "comprar_mantener": (COLORES["texto"], "dash", 2.0),
-    "cetes": (COLORES["aviso"], "dot", 2.0),
+    "estrategia": ("acento", "solid", 3.0),
+    "comprar_mantener": ("texto", "dash", 2.0),
+    "cetes": ("info", "dot", 2.0),
 }
 
 
@@ -329,10 +346,11 @@ def curva_capital(
         df = curva_df(curvas.get(periodo))
         if df.empty:
             continue
-        nombre_p = NOMBRES_PERIODO.get(periodo, periodo)
+        nombre_p = nombre_periodo(periodo)
         if periodo == "test" and len(periodos) > 1:
             inicio_test = df["fecha"].iloc[0]
-        for serie, etiqueta in SERIES.items():
+        for serie in SERIES:
+            etiqueta = nombre_serie(serie)
             color, guion, ancho = ESTILO_SERIE[serie]
             y = df[serie] * factores[serie]
             fig.add_trace(
@@ -340,11 +358,11 @@ def curva_capital(
                     x=df["fecha"],
                     y=y,
                     mode="lines",
-                    line=dict(color=color, dash=guion, width=ancho),
+                    line=dict(color=COLORES[color], dash=guion, width=ancho),
                     name=etiqueta,
                     legendgroup=serie,
                     showlegend=n == 0,
-                    hovertemplate=f"{etiqueta} · {nombre_p}: %{{y:,.1f}}<extra></extra>",
+                    hovertemplate=t("est.graf.hover", serie=etiqueta, p=nombre_p),
                 )
             )
         for ep in episodios_fuera(df):
@@ -368,10 +386,11 @@ def curva_capital(
                         color=COLORES["aviso"],
                         line=dict(color=COLORES["fondo"], width=1),
                     ),
-                    name="■ Mes en CETES (fuera del índice)",
+                    name=t("est.graf.fuera"),
                     legendgroup="fuera",
                     showlegend=primera_marca,
-                    hovertemplate="■ En CETES: %{x|%b-%Y}<extra></extra>",
+                    customdata=[mes_texto(f) for f in fuera["fecha"]],
+                    hovertemplate=t("est.graf.fuera_hover"),
                 )
             )
             primera_marca = False
@@ -394,15 +413,17 @@ def curva_capital(
             x=inicio_test,
             y=1,
             yref="paper",
-            text="│ Inicio del test (evaluado una vez)",
+            text=t("est.graf.inicio_test"),
             showarrow=False,
-            xanchor="left",
+            xanchor="right",
             yanchor="top",
             font=dict(color=COLORES["tenue"], size=11),
         )
     escala = "log" if len(periodos) > 1 else "linear"
-    fig.update_yaxes(title=f"Capital (base 100, {moneda})", type=escala, tickformat=",.0f")
-    fig.update_xaxes(title="Fin de mes")
+    fig.update_yaxes(title=t("est.graf.capital", moneda=moneda), type=escala, tickformat=",.0f")
+    fig.update_xaxes(
+        title=t("est.graf.fin_mes"), tickformat="%Y", hoverformat=formato_fecha_plotly()
+    )
     return estilo_figura(fig, 470)
 
 
@@ -435,13 +456,10 @@ def rejilla_figura(
                     width=2.5 if elegido else 1.5,
                 ),
                 marker=dict(symbol=simbolos[i % len(simbolos)], size=6),
-                name=f"Horizonte {horizonte_texto(str(horizonte))}"
-                + (" (elegido)" if elegido else ""),
+                name=t("est.graf.horizonte", h=horizonte_texto(str(horizonte)))
+                + (t("est.graf.elegido") if elegido else ""),
                 customdata=operaciones,
-                hovertemplate=(
-                    "Umbral P10 > %{x:.1f}%<br>Sharpe %{y:.2f}<br>Operaciones %{customdata}"
-                    "<extra></extra>"
-                ),
+                hovertemplate=t("est.graf.hover_rejilla"),
             )
         )
     if es_numero(umbral_elegido):
@@ -450,7 +468,7 @@ def rejilla_figura(
             x=umbral_elegido * 100,
             y=1,
             yref="paper",
-            text=f"▲ Elegido: P10 > {umbral_elegido * 100:.1f}%",
+            text=t("est.graf.elegido_ann", u=f"{umbral_elegido * 100:.1f}"),
             showarrow=False,
             xanchor="left",
             yanchor="top",
@@ -462,14 +480,14 @@ def rejilla_figura(
             x=0,
             xref="paper",
             y=sharpe_referencia,
-            text=f"Comprar y mantener ({sharpe_referencia:.2f})",
+            text=t("est.graf.cm", s=f"{sharpe_referencia:.2f}"),
             showarrow=False,
             xanchor="left",
             yanchor="bottom",
             font=dict(color=COLORES["texto"], size=11),
         )
-    titulo = "Sharpe en validación" if metrica == "sharpe" else "Puntaje en validación"
-    fig.update_xaxes(title="Umbral del P10 predicho (%)", ticksuffix="%")
+    titulo = t("est.graf.sharpe_val" if metrica == "sharpe" else "est.graf.puntaje_val")
+    fig.update_xaxes(title=t("est.graf.umbral"), ticksuffix="%")
     fig.update_yaxes(title=titulo)
     fig.update_layout(hovermode="closest")
     return estilo_figura(fig, 380)

@@ -8,6 +8,7 @@ import pytest
 import streamlit as st
 
 from app.components import api
+from app.i18n import olvidar_ultimo_idioma, t
 
 AVISO = "Herramienta educativa. No constituye asesoría financiera."
 
@@ -534,6 +535,8 @@ class APIFalsa:
         self.params_estrategia: list[dict[str, Any]] = []
         self.codigo_estrategia: int | None = None
         self.estrategia_disponible: bool | None = True
+        # Cuerpos de cada POST /explicacion (incluye `idioma`).
+        self.cuerpos_explicacion: list[dict[str, Any]] = []
 
     def __call__(self, metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
         """Respuesta según método y ruta."""
@@ -605,24 +608,35 @@ class APIFalsa:
                 raise api.ErrorAPI("El backtest aún no se ha generado.", 503)
             if self.codigo_estrategia == 422 or params.get("moneda") not in ("MXN", "USD"):
                 raise api.ErrorAPI("Ticker fuera del backtest.", 422)
-            return backtest(params.get("ticker") or "^GSPC", params["moneda"])
+            datos = backtest(params.get("ticker") or "^GSPC", params["moneda"])
+            if params.get("idioma") == "en":
+                datos["conclusion"] = "Test conclusion: on test it ties with buy-and-hold."
+            return datos
         if ruta == "/explicacion":
+            cuerpo = dict(kwargs["json"])
+            self.cuerpos_explicacion.append(cuerpo)
+            en = cuerpo.get("idioma") == "en"
             return {
-                "texto": "Si inviertes $10,000 USD… Herramienta educativa.",
+                "texto": "If you invest $10,000 USD… Educational tool."
+                if en
+                else "Si inviertes $10,000 USD… Herramienta educativa.",
                 "fuente": getattr(self, "fuente_explicacion", "plantilla"),
                 "modelo_llm": getattr(self, "modelo_llm", None),
-                "simulacion_id": kwargs["json"]["simulacion_id"],
-                "aviso": AVISO,
+                "simulacion_id": cuerpo["simulacion_id"],
+                "idioma": cuerpo.get("idioma", "es"),
+                "aviso": "Educational tool. Not financial advice." if en else AVISO,
             }
         raise api.ErrorAPI(f"Ruta no simulada: {metodo} {ruta}", 404)
 
 
 @pytest.fixture(autouse=True)
 def limpiar_cache() -> Iterator[None]:
-    """Cada prueba empieza sin caché de Streamlit."""
+    """Cada prueba empieza sin caché de Streamlit ni idioma recordado."""
     st.cache_data.clear()
+    olvidar_ultimo_idioma()
     yield
     st.cache_data.clear()
+    olvidar_ultimo_idioma()
 
 
 @pytest.fixture
@@ -638,7 +652,7 @@ def api_caida(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
     """`api.solicitar` siempre falla como si la API estuviera apagada."""
 
     def _falla(metodo: str, ruta: str, **kwargs: Any) -> dict[str, Any]:
-        raise api.ErrorAPI(api.MENSAJE_SIN_CONEXION)
+        raise api.ErrorAPI(t("api.sin_conexion"))  # como `solicitar`: en el idioma activo
 
     monkeypatch.setattr(api, "solicitar", _falla)
     return _falla

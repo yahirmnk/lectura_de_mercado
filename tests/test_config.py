@@ -21,3 +21,8 @@ def test_database_url_evita_localhost_ipv6() -> None:
     s = Settings(_env_file=None, postgres_host="localhost", postgres_port=5433)
     assert "@127.0.0.1:5433/" in s.database_url
     assert "@db:5432/" in Settings(_env_file=None, postgres_host="db").database_url
+
+
+def test_pruebas_sin_s3() -> None:
+    """Aunque el .env active S3 (despliegue), en pruebas queda desactivado (tests/conftest.py)."""
+    assert Settings().s3_upload_enabled is False
