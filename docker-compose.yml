@@ -22,12 +22,23 @@ services:
     environment:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
-    command: uvicorn api.main:app --host 0.0.0.0 --port 8000
+    # Descarga de S3 si faltan modelos/datos, migraciones y uvicorn (ver el script).
+    command: sh scripts/entrypoint_api.sh
+    volumes:
+      # Persisten entre reinicios; en EC2 se llenan desde S3 la primera vez.
+      - ./models:/app/models
+      - ./data:/app/data
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/salud || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
 
   app:
     build: .
@@ -41,7 +52,8 @@ services:
     ports:
       - "8501:8501"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

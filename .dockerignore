@@ -1,0 +1,25 @@
+# Secretos: .env se inyecta en tiempo de ejecución con env_file, nunca dentro de la imagen
+.env
+.env.*
+!.env.example
+*.pem
+
+# Entornos y cachés
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Datos y modelos: se montan como volúmenes o se descargan de S3 al arrancar
+data/raw/
+data/processed/
+models/
+
+# No necesarios para correr el sistema
+.git/
+vault/
+docs/capturas/
+logs/
+_to_delete/
+.claude/
