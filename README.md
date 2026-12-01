@@ -2,59 +2,86 @@
 
 **Sistema de proyección probabilística de rendimientos en instrumentos financieros mediante machine learning.**
 
-Proyecto final de *Extracción de Conocimiento en Bases de Datos*, UTBIS Puebla.
+Proyecto final de *Extracción de Conocimiento en Bases de Datos* · 9° cuatrimestre · Ing. en Desarrollo y Gestión de Software · UTBIS Puebla.
 
 > Herramienta educativa. No constituye asesoría financiera.
 
 ## Qué hace
-El usuario elige monto, plazo e instrumento (S&P 500, Nasdaq, ETFs, CETES) y el sistema proyecta escenarios realistas de rendimiento (P10 / P50 / P90 y probabilidad de pérdida) con un modelo LightGBM de regresión cuantílica, simulación Monte Carlo y segmentación K-Means. Un asistente con LLM explica el resultado en lenguaje claro.
+Una persona sin experiencia financiera elige **monto, plazo e instrumento** (S&P 500, Nasdaq, ETFs, acciones o CETES) y ProyectaIA le muestra **escenarios realistas** en lugar de una cifra prometida:
+
+- **Pesimista (P10), central (P50) y optimista (P90)**, con la **probabilidad de perder dinero**.
+- Comparación contra **CETES 28** y contra la **inflación de México**.
+- Perfil de riesgo de cada instrumento (conservador, moderado, agresivo) con **K-Means**.
+- Explicación en lenguaje sencillo generada por un **LLM (Gemini)**, en español o inglés.
+- Para el jurado: métricas del modelo, validación walk-forward, SHAP y un backtest de estrategia cuantitativa.
+
+## Documentación
+| Documento | Contenido |
+|---|---|
+| [`docs/REPORTE_EJECUTIVO.md`](docs/REPORTE_EJECUTIVO.md) | Problema, solución, resultados y criterio SEAES |
+| [`docs/MANUAL_TECNICO.md`](docs/MANUAL_TECNICO.md) | Arquitectura, datos, modelos, API, interfaz y operación |
+| [`docs/DESPLIEGUE.md`](docs/DESPLIEGUE.md) | Despliegue paso a paso en AWS (S3 + EC2, Learner Lab) |
+| `vault/` | Bóveda de Obsidian: bitácora, decisiones (ADR), experimentos y fases CRISP-DM |
 
 ## Arquitectura
-Ver `vault/06-Arquitectura/Arquitectura.md`.
+```
+Yahoo Finance · Banxico SIE · FRED
+        │  ETL en Python (sin look-ahead)
+        ▼
+AWS S3 · Data Warehouse (raw/ · processed/ · models/)
+        │  Entrenamiento: LightGBM cuantílico · K-Means · Monte Carlo
+        ▼
+┌──────────────────────── AWS EC2 · Docker Compose ────────────────────────┐
+│  Streamlit :8501  ──HTTP──▶  FastAPI :8000  ◀──SQLAlchemy──▶  PostgreSQL │
+│                                  │                                       │
+│                                  └──▶ Gemini (explicación en lenguaje natural)
+└───────────────────────────────────────────────────────────────────────────┘
+```
+Diagrama detallado: [`vault/06-Arquitectura/Arquitectura.md`](vault/06-Arquitectura/Arquitectura.md).
 
-```
-Yahoo Finance / Banxico / FRED → ETL (Python) → AWS S3 (Data Warehouse)
-                                                    ↓
-                                     Entrenamiento (LightGBM + K-Means)
-                                                    ↓
-              Streamlit (:8501) → FastAPI (:8000) ↔ PostgreSQL     [AWS EC2 · Docker]
-```
+## Stack
+Python 3.13 · uv · pandas · scikit-learn · LightGBM · Optuna · SHAP · FastAPI · Pydantic v2 · SQLAlchemy 2 · Alembic · PostgreSQL 16 · Streamlit · Plotly · google-genai · boto3 · Docker · AWS S3 y EC2.
 
 ## Requisitos
-- Python 3.12 y [uv](https://docs.astral.sh/uv/)
+- Python 3.13 y [uv](https://docs.astral.sh/uv/)
 - Docker Desktop
-- Cuenta AWS Academy Learner Lab (S3 + EC2)
-- Token de Banxico SIE, API key de FRED, API key de Anthropic
+- AWS Academy Learner Lab (S3 + EC2)
+- Token de Banxico SIE, API key de FRED y API key de Gemini (todos gratuitos)
 
-## Inicio rápido
+## Inicio rápido (local)
 ```bash
-cp .env.example .env          # llenar valores
-uv sync                       # dependencias
-uv run pre-commit install     # revisión automática de código
-docker compose up -d db       # base de datos
+cp .env.example .env                     # llenar los valores
+uv sync                                  # dependencias
+docker compose up -d db                  # base de datos (puerto 5433 en el host)
 
-uv run python -m etl.pipeline           # 1. datos → S3
-uv run python -m ml.train               # 2. entrenar modelo
-uv run uvicorn api.main:app --reload    # 3. API → http://localhost:8000/docs
-uv run streamlit run app/main.py        # 4. interfaz → http://localhost:8501
+uv run python -m etl.pipeline            # 1. datos
+uv run python -m ml.train                # 2. modelo de 12 meses
+uv run python -m ml.train_corto          # 3. modelos de 1 y 3 meses
+uv run alembic upgrade head              # 4. tablas
+uv run uvicorn api.main:app --port 8000  # 5. API  → http://localhost:8000/docs
+uv run streamlit run app/main.py         # 6. app  → http://localhost:8501
 ```
+Todo con Docker: `docker compose up -d --build`.
 
-Todo junto: `docker compose up -d --build`
+## Pruebas y calidad
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
 
 ## Estructura
 | Carpeta | Contenido |
 |---|---|
-| `core/` | Configuración y clientes compartidos (S3, BD) |
-| `etl/` | Extracción, limpieza, ingeniería de variables, carga |
-| `ml/` | Entrenamiento, evaluación, serialización |
-| `api/` | FastAPI, esquemas Pydantic, modelos SQLAlchemy |
-| `app/` | Streamlit (tema en `app/styles/theme.css`) |
+| `core/` | Configuración (`.env`) y conexión a la BD |
+| `etl/` | Extracción, limpieza, variables y carga a S3 |
+| `ml/` | Entrenamiento, evaluación, Monte Carlo, K-Means y backtest |
+| `api/` | FastAPI: routers, esquemas Pydantic, servicios y modelos SQLAlchemy |
+| `migrations/` | Migraciones de Alembic |
+| `app/` | Streamlit: páginas, componentes, tema e idiomas |
+| `scripts/` | Sincronización con S3 y arranque de la API en Docker |
 | `tests/` | Pruebas con pytest |
-| `vault/` | Bóveda de Obsidian: bitácora, decisiones, CRISP-DM |
-| `.claude/` | Agentes, skills y hooks de Claude Code |
-
-## Despliegue
-Ver `.claude/skills/deploy-ec2/SKILL.md` y `vault/06-Arquitectura/Despliegue.md`.
+| `docs/` | Reporte ejecutivo, manual técnico, despliegue y capturas |
+| `vault/` | Bóveda de Obsidian (memoria del proyecto) |
 
 ## Equipo
-_(agregar integrantes)_
+_(agregar integrantes y su rol)_

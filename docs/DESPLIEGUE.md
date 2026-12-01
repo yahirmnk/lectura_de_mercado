@@ -22,7 +22,7 @@ Pega el bloque, guarda y cierra.
 
 **A3.** En **AWS Details** → **Download PEM** → guarda `labsuser.pem` en `C:\Users\pyahi\.ssh\`.
 
-**A4.** En la carpeta del proyecto, trae los últimos cambios y sube los datos y modelos:
+**A4.** En la carpeta del proyecto, trae los últimos cambios (rama `main` ya con la rama `despliegue` fusionada) y sube los datos y modelos:
 
 ```powershell
 cd C:\Development\Lectura-de-Mercado
