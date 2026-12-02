@@ -22,32 +22,38 @@ from app.components.formato import (
     plazo_simulacion,
     texto_sesgo,
 )
-from app.components.pagina import cargar, filtros_laterales, iniciar
+from app.components.pagina import ayuda_basica, cargar, es_basico, filtros_laterales, iniciar
 from app.components.theme import insignia, insignias, kpi, nota, seccion
 from app.i18n import idioma, t
 
 iniciar(t("asis.subtitulo"))
+BASICO = es_basico()
+ayuda_basica(t("basico.asis.pasos"))
 historial: list[dict] = st.session_state.setdefault("historial_simulaciones", [])
 
-# --- Filtros ---
-with st.sidebar:
-    filtros_laterales(t("asis.filtros"))
-    instrumentos_hist = sorted({h["instrumento"] for h in historial})
-    filtro_inst = st.multiselect(
-        t("asis.filtro_inst"),
-        instrumentos_hist,
-        default=[],
-        placeholder=t("asis.todos"),
-        key="asis_filtro",
-    )
-    # ?sim=<id> abre una simulación guardada (enlace directo; lo usan las capturas).
-    st.session_state.setdefault("asis_id", str(st.query_params.get("sim", "")))
-    id_manual = st.text_input(
-        t("asis.id"),
-        placeholder=t("asis.id_ph"),
-        help=t("asis.id_ayuda"),
-        key="asis_id",
-    ).strip()
+# --- Filtros (el Modo básico los oculta) ---
+if BASICO:
+    filtro_inst: list[str] = []
+    id_manual = str(st.query_params.get("sim", "")).strip()
+else:
+    with st.sidebar:
+        filtros_laterales(t("asis.filtros"))
+        instrumentos_hist = sorted({h["instrumento"] for h in historial})
+        filtro_inst = st.multiselect(
+            t("asis.filtro_inst"),
+            instrumentos_hist,
+            default=[],
+            placeholder=t("asis.todos"),
+            key="asis_filtro",
+        )
+        # ?sim=<id> abre una simulación guardada (enlace directo; lo usan las capturas).
+        st.session_state.setdefault("asis_id", str(st.query_params.get("sim", "")))
+        id_manual = st.text_input(
+            t("asis.id"),
+            placeholder=t("asis.id_ph"),
+            help=t("asis.id_ayuda"),
+            key="asis_id",
+        ).strip()
 
 if id_manual and id_manual != st.session_state.get("_id_manual_procesado"):
     try:

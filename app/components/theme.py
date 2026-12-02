@@ -211,10 +211,30 @@ def css_variables(modo: str | None = None) -> str:
     return f":root{{{cuerpo}color-scheme:{variables['--pa-scheme']};}}"
 
 
-def cargar_tema() -> None:
+# Ajustes visuales del «Modo básico»: controles más grandes y texto más legible.
+CSS_BASICO = """
+.stApp .stButton > button, .stApp [data-testid="stFormSubmitButton"] > button {
+  min-height: 3.1rem; font-size: 1.08rem; padding: 0.55rem 1.4rem; border-radius: 12px;
+}
+.stApp [data-testid="stWidgetLabel"] p { font-size: 1.05rem; font-weight: 600; }
+.stApp input, .stApp [data-baseweb="select"] { font-size: 1.05rem; }
+.stApp [data-testid="stPageLink"] a {
+  font-size: 1.05rem; padding: 0.55rem 0.9rem; border: 1px solid var(--pa-primary);
+  border-radius: 12px;
+}
+.pa-basico-banner {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.9rem;
+  border: 1px solid var(--pa-primary); border-radius: 12px; margin-bottom: 0.6rem;
+  font-size: 0.98rem;
+}
+"""
+
+
+def cargar_tema(basico: bool = False) -> None:
     """Inyecta las variables del modo activo y el CSS del tema (una vez por ejecución)."""
+    extra = CSS_BASICO if basico else ""
     st.markdown(
-        f"<style>{css_variables()}{_CSS.read_text(encoding='utf-8')}</style>",
+        f"<style>{css_variables()}{_CSS.read_text(encoding='utf-8')}{extra}</style>",
         unsafe_allow_html=True,
     )
 

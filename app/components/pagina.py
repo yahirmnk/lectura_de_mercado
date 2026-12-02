@@ -6,8 +6,22 @@ from typing import Any
 import streamlit as st
 
 from app.components import api
-from app.components.theme import encabezado, error_api, titulo_lateral
+from app.components.theme import encabezado, error_api, nota, titulo_lateral
 from app.i18n import t
+
+UI_MODOS = ("pro", "basic")
+UI_PREDETERMINADO = "pro"
+
+
+def es_basico() -> bool:
+    """True si la interfaz está en «Modo básico» (`st.session_state["uiMode"] == "basic"`)."""
+    return st.session_state.get("uiMode", UI_PREDETERMINADO) == "basic"
+
+
+def ayuda_basica(texto: str, titulo: str | None = None) -> None:
+    """Recuadro de ayuda paso a paso que solo aparece en el Modo básico."""
+    if es_basico():
+        nota(texto, "info", titulo or t("basico.ayuda_t"))
 
 
 def estado_api() -> dict[str, Any] | None:

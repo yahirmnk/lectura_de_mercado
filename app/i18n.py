@@ -1419,6 +1419,104 @@ _ESTRATEGIA: dict[str, tuple[str, str]] = {
     "est.graf.umbral": ("Umbral del P10 predicho (%)", "Predicted P10 threshold (%)"),
 }
 
+# Modo básico: lenguaje cotidiano para personas sin experiencia invirtiendo.
+_BASICO: dict[str, tuple[str, str]] = {
+    "nav.basico": ("Menú", "Menu"),
+    "lateral.modo_basico": ("Modo básico", "Basic mode"),
+    "lateral.modo_basico_ayuda": (
+        "Muestra solo lo esencial, con palabras sencillas y botones grandes. "
+        "Apágalo para volver al modo profesional.",
+        "Shows only the essentials, in plain words and with big buttons. "
+        "Turn it off to go back to professional mode.",
+    ),
+    "basico.banner": (
+        "Modo básico: solo lo esencial, en palabras sencillas.",
+        "Basic mode: just the essentials, in plain words.",
+    ),
+    "basico.volver": ("Modo profesional", "Professional mode"),
+    "basico.ayuda_t": ("Cómo usar esta pantalla", "How to use this screen"),
+    # Simulador
+    "basico.sim.pasos": (
+        "1. Elige en qué quieres invertir.\n2. Escribe cuánto dinero.\n"
+        "3. Elige por cuántos años y presiona «Calcular».",
+        "1. Choose what you want to invest in.\n2. Type how much money.\n"
+        "3. Choose for how many years and press «Calculate».",
+    ),
+    "basico.sim.instrumento": ("¿En qué quieres invertir?", "What do you want to invest in?"),
+    "basico.sim.instrumento_ayuda": (
+        "CETES es lo más seguro: es un préstamo al gobierno de México. Los índices (como el "
+        "S&P 500) suelen crecer más con los años, pero algunos años bajan.",
+        "CETES is the safest: it is a loan to the Mexican government. Indexes (like the "
+        "S&P 500) usually grow more over the years, but some years they go down.",
+    ),
+    "basico.sim.monto": ("¿Cuánto dinero? ({moneda})", "How much money? ({moneda})"),
+    "basico.sim.monto_ayuda": (
+        "Escribe una cantidad que no vayas a necesitar pronto.",
+        "Type an amount you won't need soon.",
+    ),
+    "basico.sim.plazo": ("¿Por cuántos años?", "For how many years?"),
+    "basico.sim.plazo_ayuda": (
+        "Entre más años dejes tu dinero, menos probable es que pierdas.",
+        "The longer you leave your money, the less likely you are to lose.",
+    ),
+    "basico.sim.calcular": ("Calcular", "Calculate"),
+    "basico.sim.resultado": (
+        "{monto} en {inst} durante {plazo}",
+        "{monto} in {inst} for {plazo}",
+    ),
+    "basico.kpi.mal": ("Si te va mal", "If it goes badly"),
+    "basico.kpi.mal_ayuda": (
+        "En 1 de cada 10 casos podrías terminar con esta cantidad o menos.",
+        "In 1 out of 10 cases you could end up with this amount or less.",
+    ),
+    "basico.kpi.normal": ("Lo más probable", "Most likely"),
+    "basico.kpi.normal_ayuda": (
+        "La mitad de los casos termina por arriba de esta cantidad y la otra mitad por debajo.",
+        "Half of the cases end above this amount and the other half below.",
+    ),
+    "basico.kpi.bien": ("Si te va bien", "If it goes well"),
+    "basico.kpi.bien_ayuda": (
+        "En 1 de cada 10 casos podrías terminar con esta cantidad o más.",
+        "In 1 out of 10 cases you could end up with this amount or more.",
+    ),
+    "basico.kpi.perder": ("¿Podrías perder dinero?", "Could you lose money?"),
+    "basico.kpi.perder_delta": ("{n} de cada 10 veces", "{n} out of 10 times"),
+    "basico.sim.lectura_t": ("En pocas palabras", "In a nutshell"),
+    "basico.sim.lectura": (
+        "Lo más probable es que termines con {p50}. Si te va mal, podrías quedarte con {p10}; "
+        "si te va bien, llegar a {p90}. Hay {prob} de probabilidad de terminar con menos de "
+        "lo que invertiste.",
+        "Most likely you will end up with {p50}. If it goes badly you could keep {p10}; if it "
+        "goes well, reach {p90}. There is a {prob} chance of ending with less than you "
+        "invested.",
+    ),
+    "basico.sim.asistente": ("Pide a la IA que te lo explique", "Ask the AI to explain it"),
+    # Comparador
+    "basico.comp.pasos": (
+        "1. Elige 2 o 3 opciones para comparar.\n2. Escribe cuánto dinero y por cuántos años."
+        "\n3. Presiona «Comparar» y mira cuál te deja más y cuál es más arriesgada.",
+        "1. Choose 2 or 3 options to compare.\n2. Type how much money and for how many years."
+        "\n3. Press «Compare» and see which leaves you more and which is riskier.",
+    ),
+    "basico.comp.instrumentos": ("¿Qué quieres comparar?", "What do you want to compare?"),
+    "basico.comp.instrumentos_ayuda": (
+        "Puedes elegir hasta 6 opciones; con 2 o 3 es más fácil comparar.",
+        "You can choose up to 6 options; 2 or 3 are easier to compare.",
+    ),
+    "basico.comp.comparar": ("Comparar", "Compare"),
+    # Inicio y asistente
+    "basico.inicio.pasos": (
+        "Esta pantalla te muestra por qué guardar el dinero sin invertir hace que pierda valor. "
+        "Después ve al «Simulador» para ver cuánto podrías ganar o perder.",
+        "This screen shows why keeping money without investing makes it lose value. Then go "
+        "to the «Simulator» to see how much you could gain or lose.",
+    ),
+    "basico.asis.pasos": (
+        "Elige una de tus simulaciones y la IA te explicará el resultado con palabras sencillas.",
+        "Choose one of your simulations and the AI will explain the result in plain words.",
+    ),
+}
+
 TEXTOS: dict[str, tuple[str, str]] = {
     **_COMUN,
     **_API,
@@ -1429,4 +1527,5 @@ TEXTOS: dict[str, tuple[str, str]] = {
     **_ASISTENTE,
     **_MODELO,
     **_ESTRATEGIA,
+    **_BASICO,
 }

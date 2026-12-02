@@ -321,3 +321,67 @@ def test_estrategia_en_ingles_conclusion_de_la_api_en_ingles(api_falsa) -> None:
     html = _html(at)
     assert "Test conclusion: on test it ties with buy-and-hold." in html
     assert "Conclusión de prueba" not in html
+
+
+# --- Modo básico (uiMode = 'basic') ---
+PAGINAS_BASICAS = PAGINAS[:4]
+
+
+@pytest.mark.parametrize("pagina", PAGINAS_BASICAS)
+def test_modo_basico_paginas_cargan(api_falsa, pagina: str) -> None:  # noqa: ANN001
+    at = _abrir_con(pagina, ui="basic")
+    assert not at.exception, [e.value for e in at.exception]
+    assert at.session_state["uiMode"] == "basic"
+    html = _html(at)
+    assert AVISO_LEGAL in html
+    assert "Modo básico" in html  # aviso del modo visible
+    assert any(b.label == "Modo profesional" for b in at.button)  # volver con un clic
+
+
+def test_modo_basico_simulador_lenguaje_sencillo(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con("paginas/2_Simulador.py", ui="basic")
+    assert not at.exception
+    html = _html(at)
+    assert "Lo más probable" in html and "Si te va mal" in html
+    assert "En pocas palabras" in html
+    assert not at.radio  # sin selector de horizonte
+    assert not at.dataframe  # sin tabla técnica
+    assert not at.sidebar.multiselect  # sin filtros avanzados
+
+
+def test_modo_basico_oculta_detalles_tecnicos(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con(PAGINAS[0], ui="basic")
+    assert not at.exception
+    html = _html(at)
+    assert "pa-badges pa-estado" not in html  # sin insignias técnicas del servicio
+
+
+def test_volver_a_modo_profesional_con_un_clic(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con("paginas/2_Simulador.py", ui="basic")
+    boton = next(b for b in at.button if b.label == "Modo profesional")
+    boton.click().run()
+    assert not at.exception
+    assert at.session_state["uiMode"] == "pro"
+    assert at.radio  # vuelve el selector de horizonte
+    assert at.dataframe  # vuelve la tabla
+
+
+def test_interruptor_modo_basico_en_la_barra_lateral(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con(PAGINAS[0])
+    interruptor = next(t for t in at.sidebar.toggle if t.label == "Modo básico")
+    assert interruptor.value is False
+    interruptor.set_value(True).run()
+    assert not at.exception
+    assert at.session_state["uiMode"] == "basic"
+    at.switch_page("paginas/2_Simulador.py")
+    at.run()
+    assert at.session_state["uiMode"] == "basic"  # persiste entre páginas
+    assert "Lo más probable" in _html(at)
+
+
+def test_modo_basico_en_ingles(api_falsa) -> None:  # noqa: ANN001
+    at = _abrir_con("paginas/2_Simulador.py", ui="basic", idioma="en")
+    assert not at.exception
+    html = _html(at)
+    assert "Most likely" in html and "In a nutshell" in html
+    assert any(b.label == "Professional mode" for b in at.button)

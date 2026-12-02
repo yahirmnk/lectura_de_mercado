@@ -17,11 +17,13 @@ from app.components.formato import (
     simbolo_ticker,
 )
 from app.components.graficas import inflacion_vs_cetes, poder_compra
-from app.components.pagina import cargar, filtros_laterales, iniciar
+from app.components.pagina import ayuda_basica, cargar, es_basico, filtros_laterales, iniciar
 from app.components.theme import grafica, kpi, nota, seccion, ticker
 from app.i18n import t, traducir_api
 
 iniciar(t("inicio.subtitulo"))
+BASICO = es_basico()
+ayuda_basica(t("basico.inicio.pasos"))
 
 # --- Filtros ---
 with st.sidebar:
@@ -48,19 +50,21 @@ mercado = cargar(api.mercado, desde)
 ind = mercado.get("indicadores") or {}
 cotizaciones = mercado.get("cotizaciones") or []
 
-with st.sidebar:
-    # Índices y ETFs fijos; las acciones (MSFT, NVDA, WALMEX.MX) solo si la API las cotiza.
-    claves_ticker = ["^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "^VIX"]
-    claves_ticker += [
-        c["clave"] for c in cotizaciones if c.get("clave") and c["clave"] not in claves_ticker
-    ]
-    indices_ticker = st.multiselect(
-        t("inicio.ticker"),
-        claves_ticker,
-        default=claves_ticker,
-        format_func=simbolo_ticker,
-        key="inicio_ticker",
-    )
+indices_ticker: list[str] = []
+if not BASICO:  # el Modo básico no muestra la cinta de cotizaciones
+    with st.sidebar:
+        # Índices y ETFs fijos; las acciones (MSFT, NVDA, WALMEX.MX) solo si la API las cotiza.
+        claves_ticker = ["^GSPC", "^IXIC", "SPY", "VOO", "QQQ", "^VIX"]
+        claves_ticker += [
+            c["clave"] for c in cotizaciones if c.get("clave") and c["clave"] not in claves_ticker
+        ]
+        indices_ticker = st.multiselect(
+            t("inicio.ticker"),
+            claves_ticker,
+            default=claves_ticker,
+            format_func=simbolo_ticker,
+            key="inicio_ticker",
+        )
 
 # --- Ticker ---
 items: list[tuple[str, float | str, float | None]] = []
@@ -153,9 +157,10 @@ with col_t:
         )
         nota(t("inicio.nota_calculo"), "info")
 
-seccion(t("inicio.inflacion_cetes"))
-grafica(inflacion_vs_cetes(historia))
-nota(t("inicio.nota_inflacion_cetes"), "info")
+if not BASICO:  # gráfica histórica detallada solo en Modo profesional
+    seccion(t("inicio.inflacion_cetes"))
+    grafica(inflacion_vs_cetes(historia))
+    nota(t("inicio.nota_inflacion_cetes"), "info")
 
 # --- Cómo funciona ---
 seccion(t("inicio.como"))

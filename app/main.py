@@ -17,7 +17,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.append(str(RAIZ))
 
-from app.components.pagina import estado_api  # noqa: E402
+from app.components.pagina import UI_PREDETERMINADO, estado_api  # noqa: E402
 from app.components.theme import (  # noqa: E402
     TEMA_PREDETERMINADO,
     aviso_fijo,
@@ -42,6 +42,17 @@ def iniciar_preferencias() -> None:
     if "tema_oscuro" not in estado:
         estado["tema_oscuro"] = str(st.query_params.get("tema", "")).lower() != "claro"
     estado["tema"] = "oscuro" if estado["tema_oscuro"] else "claro"
+    # Modo de interfaz: "pro" (completa) o "basic" (simple, para usuarios sin experiencia).
+    if "modo_basico" not in estado:
+        pedido_ui = str(st.query_params.get("ui", UI_PREDETERMINADO)).lower()
+        estado["modo_basico"] = pedido_ui == "basic"
+    estado["uiMode"] = "basic" if estado["modo_basico"] else "pro"
+
+
+def volver_a_pro() -> None:
+    """Callback del botón «Cambiar a modo profesional» (un solo clic)."""
+    st.session_state["modo_basico"] = False
+    st.session_state["uiMode"] = "pro"
 
 
 def sincronizar_url() -> None:
@@ -49,6 +60,7 @@ def sincronizar_url() -> None:
     for clave, valor, predeterminado in (
         ("idioma", st.session_state["idioma"], IDIOMA_PREDETERMINADO),
         ("tema", st.session_state["tema"], TEMA_PREDETERMINADO),
+        ("ui", st.session_state["uiMode"], UI_PREDETERMINADO),
     ):
         if valor == predeterminado:
             if clave in st.query_params:
@@ -64,7 +76,8 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded",
 )
-cargar_tema()
+BASICO = st.session_state["uiMode"] == "basic"
+cargar_tema(basico=BASICO)
 
 # Carpeta `paginas/` (no `pages/`): con `pages/` junto a main.py Streamlit activa el modo
 # multipágina antiguo y, al abrir una página por URL directa, mostraba "Page not found".
@@ -78,49 +91,57 @@ def _alias_inicio() -> None:
     st.switch_page(INICIO)
 
 
-navegacion = st.navigation(
-    {
-        t("nav.historia"): [
-            INICIO,
-            st.Page(
-                PAGINAS / "2_Simulador.py",
-                title=t("nav.simulador"),
-                icon=":material/show_chart:",
-                url_path="simulador",
-            ),
-            st.Page(
-                PAGINAS / "3_Comparador.py",
-                title=t("nav.comparador"),
-                icon=":material/compare_arrows:",
-                url_path="comparador",
-            ),
-            st.Page(
-                PAGINAS / "4_Asistente_IA.py",
-                title=t("nav.asistente"),
-                icon=":material/forum:",
-                url_path="asistente",
-            ),
-        ],
-        t("nav.jurado"): [
-            st.Page(
-                PAGINAS / "6_Estrategia.py",
-                title=t("nav.estrategia"),
-                icon=":material/shield:",
-                url_path="estrategia",
-            ),
-            st.Page(
-                PAGINAS / "5_Modelo.py",
-                title=t("nav.modelo"),
-                icon=":material/model_training:",
-                url_path="modelo",
-            ),
-            st.Page(_alias_inicio, title=t("nav.inicio"), url_path="inicio", visibility="hidden"),
-        ],
-    }
-)
+PAGINAS_NAV = {
+    t("nav.historia"): [
+        INICIO,
+        st.Page(
+            PAGINAS / "2_Simulador.py",
+            title=t("nav.simulador"),
+            icon=":material/show_chart:",
+            url_path="simulador",
+        ),
+        st.Page(
+            PAGINAS / "3_Comparador.py",
+            title=t("nav.comparador"),
+            icon=":material/compare_arrows:",
+            url_path="comparador",
+        ),
+        st.Page(
+            PAGINAS / "4_Asistente_IA.py",
+            title=t("nav.asistente"),
+            icon=":material/forum:",
+            url_path="asistente",
+        ),
+    ],
+    t("nav.jurado"): [
+        st.Page(
+            PAGINAS / "6_Estrategia.py",
+            title=t("nav.estrategia"),
+            icon=":material/shield:",
+            url_path="estrategia",
+        ),
+        st.Page(
+            PAGINAS / "5_Modelo.py",
+            title=t("nav.modelo"),
+            icon=":material/model_training:",
+            url_path="modelo",
+        ),
+        st.Page(_alias_inicio, title=t("nav.inicio"), url_path="inicio", visibility="hidden"),
+    ],
+}
+if BASICO:
+    # Modo básico: solo las 4 páginas para el usuario; Estrategia y Modelo quedan para el jurado.
+    PAGINAS_NAV = {t("nav.basico"): PAGINAS_NAV[t("nav.historia")]}
+navegacion = st.navigation(PAGINAS_NAV)
 
 with st.sidebar:
     titulo_lateral(t("lateral.preferencias"))
+    st.toggle(
+        t("lateral.modo_basico"),
+        key="modo_basico",
+        help=t("lateral.modo_basico_ayuda"),
+        persist_state="session",
+    )
     col_idioma, col_tema = st.columns([1, 1.25], vertical_alignment="bottom")
     with col_idioma:
         st.segmented_control(
@@ -134,30 +155,49 @@ with st.sidebar:
     with col_tema:
         st.toggle(t("lateral.modo_oscuro"), key="tema_oscuro", persist_state="session")
 
-    salud = estado_api()
-    titulo_lateral(t("lateral.estado"))
-    if salud is None:
-        insignias_estado = [insignia(t("estado.api_no"), "baja")]
-    else:
-        insignias_estado = [
-            insignia(t("estado.api"), "sube"),
-            insignia(t("estado.modelo", version=salud.get("version_modelo") or "").strip(), "sube")
-            if salud.get("modelo_cargado")
-            else insignia(t("estado.modelo_no"), "baja"),
-            insignia(t("estado.bd"), "sube")
-            if salud.get("bd_conectada")
-            else insignia(t("estado.bd_no"), "aviso"),
-        ]
-        if salud.get("estrategia_disponible") is not None:
-            insignias_estado.append(
-                insignia(t("estado.backtest"), "sube")
-                if salud.get("estrategia_disponible")
-                else insignia(t("estado.backtest_no"), "aviso")
-            )
-    st.markdown(
-        f'<div class="pa-badges pa-estado">{" ".join(insignias_estado)}</div>',
-        unsafe_allow_html=True,
-    )
+    if not BASICO:  # en Modo básico no se muestran detalles técnicos del servicio
+        salud = estado_api()
+        titulo_lateral(t("lateral.estado"))
+        if salud is None:
+            insignias_estado = [insignia(t("estado.api_no"), "baja")]
+        else:
+            insignias_estado = [
+                insignia(t("estado.api"), "sube"),
+                insignia(
+                    t("estado.modelo", version=salud.get("version_modelo") or "").strip(), "sube"
+                )
+                if salud.get("modelo_cargado")
+                else insignia(t("estado.modelo_no"), "baja"),
+                insignia(t("estado.bd"), "sube")
+                if salud.get("bd_conectada")
+                else insignia(t("estado.bd_no"), "aviso"),
+            ]
+            if salud.get("estrategia_disponible") is not None:
+                insignias_estado.append(
+                    insignia(t("estado.backtest"), "sube")
+                    if salud.get("estrategia_disponible")
+                    else insignia(t("estado.backtest_no"), "aviso")
+                )
+        st.markdown(
+            f'<div class="pa-badges pa-estado">{" ".join(insignias_estado)}</div>',
+            unsafe_allow_html=True,
+        )
+
+if BASICO:
+    # Aviso del modo y botón para volver al Modo profesional, siempre visible y de un clic.
+    banner, boton = st.columns([3, 1.2], vertical_alignment="center")
+    with banner:
+        st.markdown(
+            f'<div class="pa-basico-banner">{t("basico.banner")}</div>', unsafe_allow_html=True
+        )
+    with boton:
+        st.button(
+            t("basico.volver"),
+            on_click=volver_a_pro,
+            icon=":material/tune:",
+            width="stretch",
+            key="volver_pro",
+        )
 
 sincronizar_url()
 aviso_fijo()

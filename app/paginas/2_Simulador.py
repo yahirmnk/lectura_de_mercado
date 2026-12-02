@@ -40,7 +40,14 @@ from app.components.formato import (
     valor_inflacion,
 )
 from app.components.graficas import abanico
-from app.components.pagina import cargar, detener_con_error, filtros_laterales, iniciar
+from app.components.pagina import (
+    ayuda_basica,
+    cargar,
+    detener_con_error,
+    es_basico,
+    filtros_laterales,
+    iniciar,
+)
 from app.components.theme import (
     grafica,
     insignia,
@@ -53,6 +60,7 @@ from app.components.theme import (
 from app.i18n import t, traducir_api
 
 CETES = "CETES28"
+BASICO = es_basico()
 
 iniciar(t("sim.subtitulo"))
 catalogo_completo = cargar(api.instrumentos)
@@ -70,29 +78,32 @@ if estado["horizonte"] not in horizontes:
 if estado["instrumento"] not in claves_validas and catalogo:
     estado["instrumento"] = catalogo[0]["clave"]
 
-# --- Filtros ---
-with st.sidebar:
-    filtros_laterales(t("sim.filtros"))
-    perfiles = st.multiselect(
-        t("filtro.perfil"),
-        perfiles_catalogo(catalogo),
-        default=[],
-        format_func=nombre_perfil,
-        placeholder=t("filtro.perfil_todos"),
-        key="sim_perfiles",
-    )
-    tipos = st.multiselect(
-        t("filtro.tipo"),
-        [t_ for t_ in TIPOS if any(i.get("tipo") == t_ for i in catalogo)] or list(TIPOS),
-        default=[],
-        format_func=nombre_tipo,
-        placeholder=t("filtro.tipo_todos"),
-        key="sim_tipos",
-    )
-    if no_disponibles:
-        st.caption(t("filtro.no_disponibles", claves=", ".join(no_disponibles)))
-    comparar_cetes = st.toggle(t("sim.comparar_cetes"), value=True, key="sim_comparar_cetes")
-    ver_muestras = st.toggle(t("sim.trayectorias"), value=False, key="sim_trayectorias")
+# --- Filtros (el Modo básico los oculta y usa valores sencillos) ---
+if BASICO:
+    perfiles, tipos, comparar_cetes, ver_muestras = [], [], True, False
+else:
+    with st.sidebar:
+        filtros_laterales(t("sim.filtros"))
+        perfiles = st.multiselect(
+            t("filtro.perfil"),
+            perfiles_catalogo(catalogo),
+            default=[],
+            format_func=nombre_perfil,
+            placeholder=t("filtro.perfil_todos"),
+            key="sim_perfiles",
+        )
+        tipos = st.multiselect(
+            t("filtro.tipo"),
+            [t_ for t_ in TIPOS if any(i.get("tipo") == t_ for i in catalogo)] or list(TIPOS),
+            default=[],
+            format_func=nombre_tipo,
+            placeholder=t("filtro.tipo_todos"),
+            key="sim_tipos",
+        )
+        if no_disponibles:
+            st.caption(t("filtro.no_disponibles", claves=", ".join(no_disponibles)))
+        comparar_cetes = st.toggle(t("sim.comparar_cetes"), value=True, key="sim_comparar_cetes")
+        ver_muestras = st.toggle(t("sim.trayectorias"), value=False, key="sim_trayectorias")
 
 opciones = filtrar_instrumentos(catalogo, perfiles, tipos) or catalogo
 if perfiles or tipos:
@@ -113,16 +124,20 @@ def _etiqueta_horizonte(c: str) -> str:
     )
 
 
-if "horizonte_simulador" not in st.session_state:  # restaura la elección al volver
-    st.session_state["horizonte_simulador"] = estado["horizonte"]
-horizonte = st.radio(
-    t("sim.horizonte"),
-    list(horizontes),
-    key="horizonte_simulador",
-    horizontal=True,
-    format_func=_etiqueta_horizonte,
-    help=t("sim.horizonte_ayuda"),
-)
+if BASICO:  # en Modo básico solo largo plazo (años), sin elegir horizonte
+    horizonte = api.HORIZONTE_LARGO
+    ayuda_basica(t("basico.sim.pasos"))
+else:
+    if "horizonte_simulador" not in st.session_state:  # restaura la elección al volver
+        st.session_state["horizonte_simulador"] = estado["horizonte"]
+    horizonte = st.radio(
+        t("sim.horizonte"),
+        list(horizontes),
+        key="horizonte_simulador",
+        horizontal=True,
+        format_func=_etiqueta_horizonte,
+        help=t("sim.horizonte_ayuda"),
+    )
 estado["horizonte"] = horizonte
 info_h = horizontes[horizonte]
 corto = horizonte != api.HORIZONTE_LARGO
@@ -150,20 +165,22 @@ with st.form("form_simulador", border=False):
             claves.index(estado["instrumento"]) if estado["instrumento"] in claves else 0
         )
         instrumento = st.selectbox(
-            t("sim.instrumento"),
+            t("basico.sim.instrumento") if BASICO else t("sim.instrumento"),
             claves,
             index=indice_actual,
             format_func=lambda c: etiqueta_instrumento(por_clave[c]),
+            help=t("basico.sim.instrumento_ayuda") if BASICO else None,
         )
     with f2:
+        moneda_form = (inst_actual or {}).get("moneda") or "USD"
         monto = st.number_input(
-            t("sim.monto", moneda=(inst_actual or {}).get("moneda") or "USD"),
+            t("basico.sim.monto" if BASICO else "sim.monto", moneda=moneda_form),
             min_value=100.0,
             max_value=100_000_000.0,
             value=float(estado["monto"]),
             step=1_000.0,
             format="%.0f",
-            help=t("sim.monto_ayuda"),
+            help=t("basico.sim.monto_ayuda") if BASICO else t("sim.monto_ayuda"),
         )
     with f3:
         if corto:
@@ -177,19 +194,23 @@ with st.form("form_simulador", border=False):
             plazo = float(estado["plazo"])
         else:
             plazo = st.slider(
-                t("sim.plazo"),
+                t("basico.sim.plazo") if BASICO else t("sim.plazo"),
                 min_value=1.0,
                 max_value=30.0,
                 value=float(estado["plazo"]),
-                step=0.5,
-                format="%.1f",
+                step=1.0 if BASICO else 0.5,
+                format="%.0f" if BASICO else "%.1f",
+                help=t("basico.sim.plazo_ayuda") if BASICO else None,
             )
     with f4:
         enviado = st.form_submit_button(
-            t("sim.simular"), icon=":material/play_arrow:", type="primary", width="stretch"
+            t("basico.sim.calcular") if BASICO else t("sim.simular"),
+            icon=":material/play_arrow:",
+            type="primary",
+            width="stretch",
         )
 if enviado:
-    h_elegido = st.session_state["horizonte_simulador"]
+    h_elegido = st.session_state.get("horizonte_simulador", horizonte)
     nuevo = por_clave[instrumento]
     cambia_horizonte = horizonte_permitido(inst_actual, h_elegido) != horizonte_permitido(
         nuevo, h_elegido
@@ -243,32 +264,45 @@ sim_corto = es_corto(sim)
 rt = sim.get("rendimiento_total") or {}
 
 # --- Resultado ---
-seccion(t("sim.resultado", inst=sim["instrumento"], monto=dinero(monto_v, moneda), plazo=plazo_txt))
-insignias(
-    insignia(
-        t("sim.badge_corto", plazo=plazo_txt) if sim_corto else t("sim.badge_largo"),
-        "aviso" if sim_corto else "acento",
-    ),
-    insignia(t("sim.badge_accion"), "aviso") if accion else "",
-    insignia(t("sim.badge_perfil", perfil=perfil_texto(inst.get("perfil_riesgo"))), "acento"),
-    insignia(
-        t("sim.badge_anio1_modelo")
-        if sim["alternativa_anio1"] == "modelo"
-        else t("sim.badge_anio1_baseline")
-    )
-    if sim.get("alternativa_anio1")
-    else "",
-    insignia(t("sim.badge_modelo", v=sim.get("version_modelo") or "—")),
-    insignia(
+if BASICO:
+    seccion(
         t(
-            "sim.badge_condiciones",
-            fecha=fecha_texto(sim.get("fecha_condiciones"))
-            if sim.get("fecha_condiciones")
-            else t("comun.hoy"),
+            "basico.sim.resultado",
+            monto=dinero(monto_v, moneda),
+            inst=sim["instrumento"],
+            plazo=plazo_txt,
         )
-    ),
-    insignia(t("sim.badge_escenarios", n=f"{sim.get('n_sims') or 0:,}")),
-)
+    )
+else:
+    seccion(
+        t("sim.resultado", inst=sim["instrumento"], monto=dinero(monto_v, moneda), plazo=plazo_txt)
+    )
+if not BASICO:  # detalles técnicos (modelo, condiciones, escenarios)
+    insignias(
+        insignia(
+            t("sim.badge_corto", plazo=plazo_txt) if sim_corto else t("sim.badge_largo"),
+            "aviso" if sim_corto else "acento",
+        ),
+        insignia(t("sim.badge_accion"), "aviso") if accion else "",
+        insignia(t("sim.badge_perfil", perfil=perfil_texto(inst.get("perfil_riesgo"))), "acento"),
+        insignia(
+            t("sim.badge_anio1_modelo")
+            if sim["alternativa_anio1"] == "modelo"
+            else t("sim.badge_anio1_baseline")
+        )
+        if sim.get("alternativa_anio1")
+        else "",
+        insignia(t("sim.badge_modelo", v=sim.get("version_modelo") or "—")),
+        insignia(
+            t(
+                "sim.badge_condiciones",
+                fecha=fecha_texto(sim.get("fecha_condiciones"))
+                if sim.get("fecha_condiciones")
+                else t("comun.hoy"),
+            )
+        ),
+        insignia(t("sim.badge_escenarios", n=f"{sim.get('n_sims') or 0:,}")),
+    )
 if accion:
     nota(
         f"{texto_sesgo(sim, inst)}\n{sugerencia_referencia([sim['instrumento']], [moneda])}",
@@ -279,15 +313,15 @@ if accion:
 k1, k2, k3, k4 = st.columns(4)
 with k1:
     kpi(
-        t("kpi.p10"),
+        t("basico.kpi.mal") if BASICO else t("kpi.p10"),
         dinero(sim["p10"], moneda),
         t("kpi.total", v=pct_flecha(rt.get("p10"))),
         sim["p10"] >= monto_v,
-        ayuda=t("kpi.p10_ayuda"),
+        ayuda=t("basico.kpi.mal_ayuda") if BASICO else t("kpi.p10_ayuda"),
     )
 with k2:
     kpi(
-        t("kpi.p50"),
+        t("basico.kpi.normal") if BASICO else t("kpi.p50"),
         dinero(sim["p50"], moneda),
         (
             t("kpi.en_plazo", v=pct_flecha(rt.get("p50")), plazo=plazo_txt)
@@ -299,22 +333,26 @@ with k2:
             )
         ),
         sim["p50"] >= monto_v,
-        ayuda=t("kpi.p50_ayuda"),
+        ayuda=t("basico.kpi.normal_ayuda") if BASICO else t("kpi.p50_ayuda"),
     )
 with k3:
     kpi(
-        t("kpi.p90"),
+        t("basico.kpi.bien") if BASICO else t("kpi.p90"),
         dinero(sim["p90"], moneda),
         t("kpi.total", v=pct_flecha(rt.get("p90"))),
         sim["p90"] >= monto_v,
-        ayuda=t("kpi.p90_ayuda"),
+        ayuda=t("basico.kpi.bien_ayuda") if BASICO else t("kpi.p90_ayuda"),
     )
 with k4:
     prob = float(sim["prob_perdida"])
     kpi(
-        t("kpi.prob"),
+        t("basico.kpi.perder") if BASICO else t("kpi.prob"),
         pct(prob, 0),
-        t("kpi.prob_delta", f="▼" if prob >= 0.2 else "▲", n=round(prob * 10)),
+        (
+            t("basico.kpi.perder_delta", n=round(prob * 10))
+            if BASICO
+            else t("kpi.prob_delta", f="▼" if prob >= 0.2 else "▲", n=round(prob * 10))
+        ),
         prob < 0.2,
     )
 
@@ -327,12 +365,26 @@ with n1:
         llenar=True,
     )
 with n2:
-    nota(
-        t("sim.expl_corto" if sim_corto else "sim.expl_largo"),
-        "info",
-        t("sim.horizonte_t", h=plazo_txt if sim_corto else t("sim.largo_plazo")),
-        llenar=True,
-    )
+    if BASICO:
+        nota(
+            t(
+                "basico.sim.lectura",
+                p50=dinero(sim["p50"], moneda),
+                p10=dinero(sim["p10"], moneda),
+                p90=dinero(sim["p90"], moneda),
+                prob=pct(float(sim["prob_perdida"]), 0),
+            ),
+            "info",
+            t("basico.sim.lectura_t"),
+            llenar=True,
+        )
+    else:
+        nota(
+            t("sim.expl_corto" if sim_corto else "sim.expl_largo"),
+            "info",
+            t("sim.horizonte_t", h=plazo_txt if sim_corto else t("sim.largo_plazo")),
+            llenar=True,
+        )
 
 grafica(abanico(sim, inflacion, comparacion, ver_muestras, moneda))
 
@@ -381,35 +433,42 @@ with c3:
     else:
         kpi(t("sim.kpi.vs_cetes"), "—", t("sim.kpi.activa"))
 
-filas = []
-rt_cetes = (comparacion.get("rendimiento_total") or {}).get("p50") if comparacion else None
-for clave in ("p10", "p50", "p90"):
-    r = rt.get(clave)
-    rr = rendimiento_real(r, inflacion, plazo_v) if r is not None else None
-    filas.append(
-        {
-            t("tabla.escenario"): t(f"tabla.{clave}"),
-            t("tabla.valor_final", moneda=moneda): dinero(sim[clave], moneda),
-            t("tabla.rend_total"): pct(r, 1, True),
-            t("tabla.rend_real"): pct(rr, 1, True),
-            t("tabla.vs_inflacion"): (
-                (t("tabla.gana") if (rr or 0) > 0 else t("tabla.pierde")) if rr is not None else "—"
-            ),
-            t("tabla.vs_cetes"): (
-                (t("tabla.gana") if r > rt_cetes else t("tabla.pierde"))
-                if (rt_cetes is not None and r is not None)
-                else "—"
-            ),
-        }
-    )
-st.dataframe(pd.DataFrame(filas), hide_index=True, width="stretch")
-if comparacion is not None and moneda != "MXN":
-    nota(t("sim.nota_monedas"), "info")
+if not BASICO:  # tabla detallada y supuestos solo en Modo profesional
+    filas = []
+    rt_cetes = (comparacion.get("rendimiento_total") or {}).get("p50") if comparacion else None
+    for clave in ("p10", "p50", "p90"):
+        r = rt.get(clave)
+        rr = rendimiento_real(r, inflacion, plazo_v) if r is not None else None
+        filas.append(
+            {
+                t("tabla.escenario"): t(f"tabla.{clave}"),
+                t("tabla.valor_final", moneda=moneda): dinero(sim[clave], moneda),
+                t("tabla.rend_total"): pct(r, 1, True),
+                t("tabla.rend_real"): pct(rr, 1, True),
+                t("tabla.vs_inflacion"): (
+                    (t("tabla.gana") if (rr or 0) > 0 else t("tabla.pierde"))
+                    if rr is not None
+                    else "—"
+                ),
+                t("tabla.vs_cetes"): (
+                    (t("tabla.gana") if r > rt_cetes else t("tabla.pierde"))
+                    if (rt_cetes is not None and r is not None)
+                    else "—"
+                ),
+            }
+        )
+    st.dataframe(pd.DataFrame(filas), hide_index=True, width="stretch")
+    if comparacion is not None and moneda != "MXN":
+        nota(t("sim.nota_monedas"), "info")
 
-with st.expander(t("sim.supuestos"), icon=":material/info:"):
-    supuestos = sim.get("supuestos", "")
-    traducido = traducir_api(supuestos)
-    st.write(traducido if traducido != supuestos else nota_servicio_es(supuestos))
-    st.caption(t("sim.id", id=sim["id"]))
+    with st.expander(t("sim.supuestos"), icon=":material/info:"):
+        supuestos = sim.get("supuestos", "")
+        traducido = traducir_api(supuestos)
+        st.write(traducido if traducido != supuestos else nota_servicio_es(supuestos))
+        st.caption(t("sim.id", id=sim["id"]))
 
-st.page_link("paginas/4_Asistente_IA.py", label=t("sim.ir_asistente"), icon=":material/forum:")
+st.page_link(
+    "paginas/4_Asistente_IA.py",
+    label=t("basico.sim.asistente") if BASICO else t("sim.ir_asistente"),
+    icon=":material/forum:",
+)
