@@ -22,3 +22,4 @@ Se quería una entrada al sistema con presentación profesional, como la de una 
 - **Versión 1** (`web/index.html`, ruta `/`): hueso, café con leche, azul, vino y rojo.
 - **Versión 2** (`web/v2/index.html`, ruta `/v2/`): rojo, azul y morado sobre fondos claros (blanco lavanda).
 Misma estructura y contenido; solo cambia la paleta. Se elegirá una para la exposición.
+- **Versión 3** (`web/v3/index.html`, ruta `/v3/`): institucional. Portada en azul marino, fondos blancos y gris azulado, rojo de acento, morado discreto en el llamado final y titulares en serif (Source Serif 4), con aire de banca privada.
