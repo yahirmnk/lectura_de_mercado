@@ -10,14 +10,21 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --fondo: #0A0A0F;
-    --superficie: #13121B;
-    --linea: #2A2739;
-    --texto: #ECEAF4;
-    --tenue: #A9A5BE;
-    --morado: #7C3AED;
-    --lila: #A78BFA;
-    --carmesi: #E0245E;
+    /* Paleta: negro, rojo, vino, azul, hueso y café con leche */
+    --negro: #0D0D0F;
+    --hueso: #F3ECDF;
+    --cafe: #C9AE8E;
+    --vino: #6B1626;
+    --rojo: #C8102E;
+    --azul: #1F3A68;
+    --azul-claro: #8FB0E3;
+    /* Valores por defecto (secciones oscuras) */
+    --fondo: var(--negro);
+    --superficie: #17161A;
+    --linea: #2E2A2A;
+    --texto: var(--hueso);
+    --tenue: #BBA98F;
+    --enlace: var(--azul-claro);
     --display: "Bricolage Grotesque", "Segoe UI", sans-serif;
     --cuerpo: "IBM Plex Sans", "Segoe UI", sans-serif;
     --ancho: 1160px;
@@ -30,20 +37,20 @@
     -webkit-font-smoothing: antialiased;
   }
   a { color: inherit; }
-  :focus-visible { outline: 2px solid var(--lila); outline-offset: 3px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--enlace); outline-offset: 3px; border-radius: 4px; }
   .contenedor { width: min(var(--ancho), 100% - 3rem); margin-inline: auto; }
 
   /* Encabezado */
   .barra {
     position: sticky; top: 0; z-index: 10;
-    background: rgba(10, 10, 15, 0.86); backdrop-filter: blur(10px);
+    background: rgba(13, 13, 15, 0.9); backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--linea);
   }
   .barra .contenedor { display: flex; align-items: center; gap: 2rem; height: 68px; }
   .logo {
     font: 800 1.35rem/1 var(--display); font-stretch: 85%; letter-spacing: 0.02em;
     text-decoration: none;
-    background: linear-gradient(90deg, var(--carmesi), var(--lila));
+    background: linear-gradient(90deg, var(--rojo), var(--cafe));
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .menu { display: flex; gap: 1.6rem; margin-left: auto; }
@@ -57,10 +64,10 @@
     font: 600 1rem/1 var(--cuerpo); text-decoration: none;
     transition: background-color .2s, border-color .2s, color .2s;
   }
-  .boton-principal { background: var(--morado); color: #fff; }
-  .boton-principal:hover { background: #6D28D9; }
+  .boton-principal { background: var(--rojo); color: #fff; }
+  .boton-principal:hover { background: #A50D26; }
   .boton-secundario { border: 1px solid var(--linea); color: var(--texto); }
-  .boton-secundario:hover { border-color: var(--lila); }
+  .boton-secundario:hover { border-color: var(--enlace); }
   .barra .boton { min-height: 40px; padding: 0 1.1rem; font-size: 0.95rem; }
 
   /* Portada */
@@ -87,8 +94,17 @@
     @keyframes revelar { to { clip-path: inset(0 0 0 0); } }
   }
 
+  /* Secciones claras (hueso y café con leche) */
+  .claro { --fondo: var(--hueso); --superficie: #FBF7F0; --linea: #D9CBB6; --texto: #1A1414; --tenue: #5E4E3E; --enlace: var(--azul); background: var(--fondo); color: var(--texto); }
+  .latte { --fondo: var(--cafe); --linea: #A88C6B; --texto: #1A1414; --tenue: #3F3125; --enlace: var(--azul); background: var(--fondo); color: var(--texto); }
+  .vino { --fondo: var(--vino); --linea: #8A2A3B; --texto: var(--hueso); --tenue: #E3C9B8; --enlace: #F3ECDF; background: var(--fondo); color: var(--texto); }
+  .claro .boton-secundario, .latte .boton-secundario { border-color: #1A1414; }
+  .vino .boton-principal { background: var(--hueso); color: var(--vino); }
+  .vino .boton-principal:hover { background: #FFFFFF; }
+  .vino .boton-secundario { border-color: var(--hueso); }
+
   /* Secciones */
-  section { padding-block: clamp(4rem, 9vw, 7rem); border-bottom: 1px solid var(--linea); }
+  section { padding-block: clamp(4rem, 9vw, 7rem); }
   h2 {
     margin: 0 0 1rem; font: 700 clamp(2rem, 3.8vw, 3.1rem)/1.05 var(--display);
     font-stretch: 85%; letter-spacing: -0.02em; max-width: 20ch;
@@ -104,7 +120,7 @@
   .servicio:last-child { border-bottom: 1px solid var(--linea); }
   .servicio h3 { margin: 0; font: 600 1.45rem/1.2 var(--display); font-stretch: 90%; }
   .servicio p { margin: 0; color: var(--tenue); max-width: 42rem; }
-  .servicio a { color: var(--lila); text-decoration: none; font-weight: 500; white-space: nowrap; }
+  .servicio a { color: var(--enlace); text-decoration: none; font-weight: 500; white-space: nowrap; }
   .servicio a:hover { text-decoration: underline; }
 
   /* Proceso (secuencia real) */
@@ -113,7 +129,7 @@
   .pasos li::before {
     content: counter(paso); display: block; margin-bottom: 1rem;
     font: 700 4rem/1 var(--display); font-stretch: 75%;
-    color: transparent; -webkit-text-stroke: 1.5px var(--lila);
+    color: transparent; -webkit-text-stroke: 1.5px var(--enlace);
   }
   .pasos h3 { margin: 0 0 0.5rem; font: 600 1.3rem/1.25 var(--display); }
   .pasos p { margin: 0; color: var(--tenue); }
@@ -123,8 +139,8 @@
   .contraste th, .contraste td { text-align: left; vertical-align: top; padding: 1.3rem 1.5rem 1.3rem 0; border-top: 1px solid var(--linea); }
   .contraste thead th { border-top: 0; padding-top: 0; font: 600 1.15rem/1.3 var(--display); }
   .contraste thead th:first-child { color: var(--tenue); }
-  .contraste thead th:last-child { color: var(--lila); }
-  .contraste td:first-child { color: var(--tenue); text-decoration: line-through; text-decoration-color: rgba(224, 36, 94, .7); width: 42%; }
+  .contraste thead th:last-child { color: var(--enlace); }
+  .contraste td:first-child { color: var(--tenue); text-decoration: line-through; text-decoration-color: rgba(200, 16, 46, .8); width: 42%; }
   .nota-metodo { margin: 2rem 0 0; max-width: 44rem; color: var(--tenue); font-size: 0.98rem; }
 
   /* Dato de inflación */
@@ -133,9 +149,9 @@
   .barra-dato { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; align-items: center; }
   .barra-dato span { color: var(--tenue); font-size: 0.98rem; }
   .barra-dato div { height: 46px; border-radius: 6px; display: flex; align-items: center; padding-left: 0.9rem; font: 700 1.15rem/1 var(--display); font-variant-numeric: tabular-nums; }
-  .inicial { background: var(--superficie); border: 1px solid var(--linea); width: 74.5%; }
-  .guardado { background: rgba(224, 36, 94, .22); border: 1px solid rgba(224, 36, 94, .6); width: 44.2%; }
-  .cetes { background: rgba(124, 58, 237, .32); border: 1px solid var(--morado); width: 100%; }
+  .inicial { background: var(--hueso); border: 1px solid #A88C6B; width: 74.5%; }
+  .guardado { background: var(--vino); color: var(--hueso); width: 44.2%; }
+  .cetes { background: var(--azul); color: var(--hueso); width: 100%; }
   .fuente { margin: 1rem 0 0; font-size: 0.85rem; color: var(--tenue); }
 
   /* Llamado final */
@@ -194,31 +210,31 @@
         <desc id="abanico-desc">Ilustración: desde hoy, el valor de una inversión se abre en un rango de resultados posibles que se ensancha con el tiempo.</desc>
         <defs>
           <linearGradient id="gradExt" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stop-color="#E0245E" stop-opacity=".05"/>
-            <stop offset="1" stop-color="#E0245E" stop-opacity=".28"/>
+            <stop offset="0" stop-color="#C8102E" stop-opacity=".08"/>
+            <stop offset="1" stop-color="#6B1626" stop-opacity=".85"/>
           </linearGradient>
           <linearGradient id="gradInt" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stop-color="#7C3AED" stop-opacity=".15"/>
-            <stop offset="1" stop-color="#7C3AED" stop-opacity=".6"/>
+            <stop offset="0" stop-color="#1F3A68" stop-opacity=".25"/>
+            <stop offset="1" stop-color="#2F5A9C" stop-opacity=".95"/>
           </linearGradient>
         </defs>
         <g class="revelar">
           <path class="banda-ext" d="M60 300 C 220 290, 380 170, 600 70 L 600 430 C 400 390, 230 330, 60 300 Z"/>
           <path class="banda-int" d="M60 300 C 230 292, 390 225, 600 175 L 600 330 C 410 318, 240 308, 60 300 Z"/>
           <path class="linea-central" d="M60 300 C 240 296, 400 268, 600 250"/>
-          <path class="linea-borde" stroke="#E0245E" d="M60 300 C 230 330, 400 390, 600 430"/>
-          <path class="linea-borde" stroke="#A78BFA" d="M60 300 C 220 290, 380 170, 600 70"/>
+          <path class="linea-borde" stroke="#C8102E" d="M60 300 C 230 330, 400 390, 600 430"/>
+          <path class="linea-borde" stroke="#C9AE8E" d="M60 300 C 220 290, 380 170, 600 70"/>
           <text x="470" y="62">Si te va bien</text>
           <text x="458" y="240">Lo más probable</text>
           <text x="474" y="458">Si te va mal</text>
         </g>
-        <circle cx="60" cy="300" r="7" fill="#ECEAF4"/>
+        <circle cx="60" cy="300" r="7" fill="#F3ECDF"/>
         <text class="hoy" x="44" y="335">Hoy</text>
       </svg>
     </div>
   </div>
 
-  <section id="servicios">
+  <section id="servicios" class="claro">
     <div class="contenedor">
       <h2>Lo que puedes hacer con ProyectaIA</h2>
       <p class="bajada">Cuatro herramientas gratuitas para decidir con información, no con promesas.</p>
@@ -268,7 +284,7 @@
     </div>
   </section>
 
-  <section id="metodo">
+  <section id="metodo" class="claro">
     <div class="contenedor">
       <h2>Nuestro método: honestidad antes que promesas</h2>
       <p class="bajada">El mercado no se puede adivinar. Lo que sí se puede es medir el riesgo con rigor y decirlo claro.</p>
@@ -287,7 +303,7 @@
     </div>
   </section>
 
-  <section id="inflacion">
+  <section id="inflacion" class="latte">
     <div class="contenedor dato">
       <div>
         <h2>Guardar no es lo mismo que ahorrar</h2>
@@ -304,7 +320,7 @@
     </div>
   </section>
 
-  <section class="final">
+  <section class="final vino">
     <div class="contenedor">
       <h2>Mira tus futuros posibles hoy</h2>
       <p class="bajada">Es gratis, no pide datos personales y funciona en español e inglés.</p>
