@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ProyectaIA · Mira tus futuros posibles antes de invertir</title>
+<meta name="description" content="ProyectaIA proyecta con machine learning lo que podrías ganar o perder al invertir en CETES, índices, ETFs y acciones. Proyecto académico de UTBIS Puebla.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Versión 2 · paleta: rojo, azul y morado sobre fondos claros */
+    --hueso: #F7F5FC;
+    --cafe: #E7E0F6;
+    --vino: #4C1D95;
+    --rojo: #D3122F;
+    --azul: #1E3A8A;
+    --azul-claro: #A9C1F5;
+    /* Valores por defecto: fondo hueso (sin fondos negros) */
+    --fondo: var(--hueso);
+    --superficie: #FFFFFF;
+    --linea: #D8D2E8;
+    --texto: #16132A;
+    --tenue: #555070;
+    --enlace: var(--azul);
+    --display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+    --cuerpo: "IBM Plex Sans", "Segoe UI", sans-serif;
+    --ancho: 1160px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--texto);
+    font: 400 1.0625rem/1.6 var(--cuerpo);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--enlace); outline-offset: 3px; border-radius: 4px; }
+  .contenedor { width: min(var(--ancho), 100% - 3rem); margin-inline: auto; }
+
+  /* Encabezado */
+  .barra {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(247, 245, 252, 0.92); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--linea);
+  }
+  .barra .contenedor { display: flex; align-items: center; gap: 2rem; height: 68px; }
+  .logo {
+    font: 800 1.35rem/1 var(--display); font-stretch: 85%; letter-spacing: 0.02em;
+    text-decoration: none;
+    background: linear-gradient(90deg, var(--rojo), #7C3AED 55%, var(--azul));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .menu { display: flex; gap: 1.6rem; margin-left: auto; }
+  .menu a { color: var(--tenue); text-decoration: none; font-size: 0.95rem; }
+  .menu a:hover { color: var(--texto); }
+
+  /* Botones */
+  .boton {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 48px; padding: 0 1.4rem; border-radius: 999px;
+    font: 600 1rem/1 var(--cuerpo); text-decoration: none;
+    transition: background-color .2s, border-color .2s, color .2s;
+  }
+  .boton-principal { background: var(--rojo); color: #fff; }
+  .boton-principal:hover { background: #A80E26; }
+  .boton-secundario { border: 1px solid var(--linea); color: var(--texto); }
+  .boton-secundario:hover { border-color: var(--enlace); }
+  .barra .boton { min-height: 40px; padding: 0 1.1rem; font-size: 0.95rem; }
+
+  /* Portada */
+  .portada { position: relative; overflow: hidden; border-bottom: 1px solid var(--linea); }
+  .portada .contenedor {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: center; gap: 2rem; min-height: min(86vh, 760px); padding-block: 4rem;
+  }
+  h1 {
+    margin: 0 0 1.4rem; font: 700 clamp(2.7rem, 6.2vw, 5.4rem)/0.98 var(--display);
+    font-stretch: 80%; letter-spacing: -0.025em; max-width: 11ch;
+  }
+  .entrada { margin: 0 0 2.2rem; max-width: 34rem; font-size: 1.2rem; color: var(--tenue); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+  .abanico { width: 100%; height: auto; display: block; }
+  .abanico .banda-ext { fill: url(#gradExt); }
+  .abanico .banda-int { fill: url(#gradInt); }
+  .abanico .linea-central { fill: none; stroke: #16132A; stroke-width: 2.5; }
+  .abanico .linea-borde { fill: none; stroke-width: 1.5; stroke-dasharray: 4 6; }
+  .abanico text { font: 500 15px var(--cuerpo); fill: var(--tenue); }
+  .abanico .hoy { font-weight: 600; fill: var(--texto); }
+  @media (prefers-reduced-motion: no-preference) {
+    .abanico .revelar { clip-path: inset(0 100% 0 0); animation: revelar 1.8s cubic-bezier(.2,.7,.2,1) .2s forwards; }
+    @keyframes revelar { to { clip-path: inset(0 0 0 0); } }
+  }
+
+  /* Secciones claras (hueso y café con leche) */
+  .claro { --fondo: var(--hueso); --superficie: #FFFFFF; --linea: #D8D2E8; --texto: #16132A; --tenue: #555070; --enlace: var(--azul); background: var(--fondo); color: var(--texto); }
+  .latte { --fondo: var(--cafe); --linea: #C4B8E6; --texto: #16132A; --tenue: #463F66; --enlace: var(--azul); background: var(--fondo); color: var(--texto); }
+  .azul { --fondo: var(--azul); --linea: #3352A8; --texto: #FFFFFF; --tenue: #C9D6F5; --enlace: var(--azul-claro); background: var(--fondo); color: var(--texto); }
+  .vino { --fondo: var(--vino); --linea: #6D3FC0; --texto: #FFFFFF; --tenue: #DDD0F7; --enlace: #FFFFFF; background: var(--fondo); color: var(--texto); }
+  .boton-secundario { border-color: #16132A; }
+  .azul .boton-secundario, .vino .boton-secundario { border-color: var(--hueso); }
+  .vino .boton-principal { background: var(--hueso); color: var(--vino); }
+  .vino .boton-principal:hover { background: #FFFFFF; }
+  .vino .boton-secundario { border-color: var(--hueso); }
+
+  /* Secciones */
+  section { padding-block: clamp(4rem, 9vw, 7rem); }
+  h2 {
+    margin: 0 0 1rem; font: 700 clamp(2rem, 3.8vw, 3.1rem)/1.05 var(--display);
+    font-stretch: 85%; letter-spacing: -0.02em; max-width: 20ch;
+  }
+  .bajada { margin: 0 0 3rem; max-width: 40rem; color: var(--tenue); font-size: 1.125rem; }
+
+  /* Servicios: filas, no tarjetas */
+  .servicios { list-style: none; margin: 0; padding: 0; }
+  .servicio {
+    display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 2rem;
+    align-items: baseline; padding: 1.8rem 0; border-top: 1px solid var(--linea);
+  }
+  .servicio:last-child { border-bottom: 1px solid var(--linea); }
+  .servicio h3 { margin: 0; font: 600 1.45rem/1.2 var(--display); font-stretch: 90%; }
+  .servicio p { margin: 0; color: var(--tenue); max-width: 42rem; }
+  .servicio a { color: var(--enlace); text-decoration: none; font-weight: 500; white-space: nowrap; }
+  .servicio a:hover { text-decoration: underline; }
+
+  /* Proceso (secuencia real) */
+  .pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; counter-reset: paso; }
+  .pasos li { counter-increment: paso; }
+  .pasos li::before {
+    content: counter(paso); display: block; margin-bottom: 1rem;
+    font: 700 4rem/1 var(--display); font-stretch: 75%;
+    color: transparent; -webkit-text-stroke: 1.5px var(--enlace);
+  }
+  .pasos h3 { margin: 0 0 0.5rem; font: 600 1.3rem/1.25 var(--display); }
+  .pasos p { margin: 0; color: var(--tenue); }
+
+  /* Método: promesas contra lo que mostramos */
+  .contraste { width: 100%; border-collapse: collapse; }
+  .contraste th, .contraste td { text-align: left; vertical-align: top; padding: 1.3rem 1.5rem 1.3rem 0; border-top: 1px solid var(--linea); }
+  .contraste thead th { border-top: 0; padding-top: 0; font: 600 1.15rem/1.3 var(--display); }
+  .contraste thead th:first-child { color: var(--tenue); }
+  .contraste thead th:last-child { color: var(--enlace); }
+  .contraste td:first-child { color: var(--tenue); text-decoration: line-through; text-decoration-color: rgba(211, 18, 47, .85); width: 42%; }
+  .nota-metodo { margin: 2rem 0 0; max-width: 44rem; color: var(--tenue); font-size: 0.98rem; }
+
+  /* Dato de inflación */
+  .dato { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+  .barras { display: grid; gap: 1.1rem; }
+  .barra-dato { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; align-items: center; }
+  .barra-dato span { color: var(--tenue); font-size: 0.98rem; }
+  .barra-dato div { height: 46px; border-radius: 6px; display: flex; align-items: center; padding-left: 0.9rem; font: 700 1.15rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .inicial { background: #FFFFFF; border: 1px solid #C4B8E6; width: 74.5%; }
+  .guardado { background: var(--rojo); color: #FFFFFF; width: 44.2%; }
+  .cetes { background: var(--azul); color: var(--hueso); width: 100%; }
+  .fuente { margin: 1rem 0 0; font-size: 0.85rem; color: var(--tenue); }
+
+  /* Llamado final */
+  .final { text-align: left; }
+  .final h2 { max-width: 16ch; }
+
+  /* Pie */
+  footer { padding-block: 3rem 4rem; color: var(--tenue); font-size: 0.9rem; border-top: 1px solid var(--linea); }
+  .pie { display: grid; grid-template-columns: 1.4fr 1fr; gap: 3rem; }
+  .pie h4 { margin: 0 0 .6rem; color: var(--texto); font: 600 1rem/1.3 var(--cuerpo); }
+  .pie p { margin: 0 0 .8rem; max-width: 46rem; }
+  .pie ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; }
+  .pie a { color: var(--tenue); }
+  .pie a:hover { color: var(--texto); }
+
+  @media (max-width: 900px) {
+    .menu { display: none; }
+    .portada .contenedor, .dato, .pie { grid-template-columns: 1fr; }
+    .portada .contenedor { min-height: auto; padding-block: 3rem; }
+    .servicio { grid-template-columns: 1fr; gap: .6rem; }
+    .pasos { grid-template-columns: 1fr; }
+    .contraste td:first-child { width: 45%; }
+    .barra-dato { grid-template-columns: 1fr; gap: .4rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="contenedor">
+    <a class="logo" href="#inicio" aria-label="ProyectaIA, inicio">PROYECTA·IA</a>
+    <nav class="menu" aria-label="Secciones">
+      <a href="#servicios">Servicios</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#metodo">Nuestro método</a>
+      <a href="#inflacion">Por qué invertir</a>
+    </nav>
+    <a class="boton boton-principal" data-destino="simulador" href="http://localhost:8501/simulador">Abrir simulador</a>
+  </div>
+</header>
+
+<main id="inicio">
+  <div class="portada">
+    <div class="contenedor">
+      <div>
+        <h1>Antes de invertir, mira tus futuros posibles</h1>
+        <p class="entrada">Nadie sabe cuánto ganarás. Nosotros te mostramos el rango realista: lo que podrías obtener si te va mal, lo más probable y lo que podrías obtener si te va bien, con la probabilidad de perder dinero.</p>
+        <div class="acciones">
+          <a class="boton boton-principal" data-destino="simulador" href="http://localhost:8501/simulador">Proyectar mi inversión</a>
+          <a class="boton boton-secundario" data-destino="basico" href="http://localhost:8501/simulador?ui=basic">Empezar en modo sencillo</a>
+        </div>
+      </div>
+
+      <svg class="abanico" viewBox="0 0 640 480" role="img" aria-labelledby="abanico-titulo abanico-desc">
+        <title id="abanico-titulo">Abanico de escenarios</title>
+        <desc id="abanico-desc">Ilustración: desde hoy, el valor de una inversión se abre en un rango de resultados posibles que se ensancha con el tiempo.</desc>
+        <defs>
+          <linearGradient id="gradExt" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#D3122F" stop-opacity=".06"/>
+            <stop offset="1" stop-color="#7C3AED" stop-opacity=".55"/>
+          </linearGradient>
+          <linearGradient id="gradInt" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#1E3A8A" stop-opacity=".2"/>
+            <stop offset="1" stop-color="#1E3A8A" stop-opacity=".85"/>
+          </linearGradient>
+        </defs>
+        <g class="revelar">
+          <path class="banda-ext" d="M60 300 C 220 290, 380 170, 600 70 L 600 430 C 400 390, 230 330, 60 300 Z"/>
+          <path class="banda-int" d="M60 300 C 230 292, 390 225, 600 175 L 600 330 C 410 318, 240 308, 60 300 Z"/>
+          <path class="linea-central" d="M60 300 C 240 296, 400 268, 600 250"/>
+          <path class="linea-borde" stroke="#D3122F" d="M60 300 C 230 330, 400 390, 600 430"/>
+          <path class="linea-borde" stroke="#7C3AED" d="M60 300 C 220 290, 380 170, 600 70"/>
+          <text x="470" y="62">Si te va bien</text>
+          <text x="458" y="240" style="fill:#FFFFFF;font-weight:600">Lo más probable</text>
+          <text x="474" y="458">Si te va mal</text>
+        </g>
+        <circle cx="60" cy="300" r="7" fill="#16132A"/>
+        <text class="hoy" x="44" y="335">Hoy</text>
+      </svg>
+    </div>
+  </div>
+
+  <section id="servicios" class="latte">
+    <div class="contenedor">
+      <h2>Lo que puedes hacer con ProyectaIA</h2>
+      <p class="bajada">Cuatro herramientas gratuitas para decidir con información, no con promesas.</p>
+      <ul class="servicios">
+        <li class="servicio">
+          <h3>Proyección de escenarios</h3>
+          <p>Eliges cuánto, en qué y por cuánto tiempo. Te mostramos tres escenarios y la probabilidad de terminar con menos de lo que invertiste, comparados contra CETES y la inflación.</p>
+          <a data-destino="simulador" href="http://localhost:8501/simulador">Proyectar</a>
+        </li>
+        <li class="servicio">
+          <h3>Comparador</h3>
+          <p>Pon lado a lado CETES, el S&amp;P 500, el Nasdaq, ETFs y acciones como Walmart de México, y mira cuál te deja más y cuál es más arriesgada.</p>
+          <a data-destino="comparador" href="http://localhost:8501/comparador">Comparar</a>
+        </li>
+        <li class="servicio">
+          <h3>Asistente con IA</h3>
+          <p>Una inteligencia artificial te explica tu resultado con palabras sencillas, en español o en inglés.</p>
+          <a data-destino="asistente" href="http://localhost:8501/asistente">Preguntar</a>
+        </li>
+        <li class="servicio">
+          <h3>Perfil de riesgo</h3>
+          <p>Cada opción se clasifica como conservadora, moderada o agresiva según cómo se ha comportado en más de 30 años de historia.</p>
+          <a data-destino="comparador" href="http://localhost:8501/comparador">Ver perfiles</a>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="como-funciona" class="azul">
+    <div class="contenedor">
+      <h2>Cómo funciona</h2>
+      <p class="bajada">Tres pasos y menos de un minuto.</p>
+      <ol class="pasos">
+        <li>
+          <h3>Cuéntanos tu plan</h3>
+          <p>Cuánto dinero, en qué instrumento y por cuántos años. No pedimos tu nombre ni datos personales.</p>
+        </li>
+        <li>
+          <h3>Proyectamos 10,000 futuros</h3>
+          <p>Un modelo de machine learning entrenado con 15 series oficiales y de mercado simula los escenarios posibles para tu caso.</p>
+        </li>
+        <li>
+          <h3>Decides con claridad</h3>
+          <p>Ves el rango completo, lo comparas contra CETES e inflación, y la IA te lo explica en palabras sencillas.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="metodo" class="claro">
+    <div class="contenedor">
+      <h2>Nuestro método: honestidad antes que promesas</h2>
+      <p class="bajada">El mercado no se puede adivinar. Lo que sí se puede es medir el riesgo con rigor y decirlo claro.</p>
+      <table class="contraste">
+        <thead>
+          <tr><th scope="col">Lo que suelen prometer</th><th scope="col">Lo que te mostramos</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>"Gana 20 % mensual garantizado"</td><td>Un rango de resultados con la probabilidad de perder dinero. Si alguien te garantiza ganancias, desconfía.</td></tr>
+          <tr><td>Una sola cifra de ganancia</td><td>Tres escenarios: si te va mal, lo más probable y si te va bien.</td></tr>
+          <tr><td>Resultados que solo muestran los aciertos</td><td>Validamos con datos que el modelo nunca vio y publicamos también dónde no mejora a un método simple.</td></tr>
+          <tr><td>Letra pequeña escondida</td><td>Avisos visibles sobre moneda, dividendos y el sesgo de elegir empresas que ya sabemos exitosas.</td></tr>
+        </tbody>
+      </table>
+      <p class="nota-metodo">Datos de Yahoo Finance, Banco de México (SIE) y la Reserva Federal (FRED). Modelo de regresión cuantílica LightGBM, perfiles con K-Means y simulación Monte Carlo, validados en orden cronológico.</p>
+    </div>
+  </section>
+
+  <section id="inflacion" class="latte">
+    <div class="contenedor dato">
+      <div>
+        <h2>Guardar no es lo mismo que ahorrar</h2>
+        <p class="bajada">Con la inflación, el dinero que no se invierte pierde poder de compra cada año. Así cambió el valor de $10,000 pesos desde 2015.</p>
+      </div>
+      <div>
+        <div class="barras" role="img" aria-label="$10,000 pesos de 2015: guardados equivalen a $5,925 de poder de compra; reinvertidos en CETES a $13,415.">
+          <div class="barra-dato"><span>En 2015</span><div class="inicial">$10,000</div></div>
+          <div class="barra-dato"><span>Guardados en casa</span><div class="guardado">$5,925</div></div>
+          <div class="barra-dato"><span>Reinvertidos en CETES</span><div class="cetes">$13,415</div></div>
+        </div>
+        <p class="fuente">Poder de compra en pesos de 2015. Cálculo del sistema con el INPC y la tasa de CETES 28 de Banxico.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="final vino">
+    <div class="contenedor">
+      <h2>Mira tus futuros posibles hoy</h2>
+      <p class="bajada">Es gratis, no pide datos personales y funciona en español e inglés.</p>
+      <div class="acciones">
+        <a class="boton boton-principal" data-destino="simulador" href="http://localhost:8501/simulador">Abrir simulador</a>
+        <a class="boton boton-secundario" data-destino="basico" href="http://localhost:8501/simulador?ui=basic">Empezar en modo sencillo</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="azul">
+  <div class="contenedor pie">
+    <div>
+      <h4>Aviso importante</h4>
+      <p>ProyectaIA es un proyecto académico de la materia Extracción de Conocimiento en Bases de Datos, Ingeniería en Desarrollo y Gestión de Software, UTBIS Puebla. No es una entidad financiera ni un asesor de inversiones registrado ante la CNBV, y no capta ni administra recursos.</p>
+      <p>Herramienta educativa. No constituye asesoría financiera. Los escenarios son estimaciones basadas en datos históricos y no garantizan resultados futuros.</p>
+    </div>
+    <div>
+      <h4>Explora</h4>
+      <ul>
+        <li><a data-destino="simulador" href="http://localhost:8501/simulador">Simulador</a></li>
+        <li><a data-destino="basico" href="http://localhost:8501/simulador?ui=basic">Simulador en modo sencillo</a></li>
+        <li><a data-destino="api" href="http://localhost:8000/docs">API para desarrolladores</a></li>
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Enlaces al simulador en el mismo servidor: Streamlit en :8501 y la API en :8000.
+  (function () {
+    var host = location.hostname || "localhost";
+    var protocolo = location.protocol === "https:" ? "https:" : "http:";
+    var app = protocolo + "//" + host + ":8501";
+    var rutas = {
+      simulador: app + "/simulador",
+      basico: app + "/simulador?ui=basic",
+      comparador: app + "/comparador",
+      asistente: app + "/asistente",
+      api: protocolo + "//" + host + ":8000/docs"
+    };
+    document.querySelectorAll("[data-destino]").forEach(function (enlace) {
+      var destino = rutas[enlace.getAttribute("data-destino")];
+      if (destino) enlace.href = destino;
+    });
+  })();
+</script>
+</body>
+</html>

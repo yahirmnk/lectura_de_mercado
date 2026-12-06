@@ -17,3 +17,8 @@ Se quería una entrada al sistema con presentación profesional, como la de una 
 ## Consecuencias
 - Requiere abrir el puerto 80 en el security group.
 - No toca la API, los modelos ni Streamlit.
+
+## Versiones de color (2026-12-05)
+- **Versión 1** (`web/index.html`, ruta `/`): hueso, café con leche, azul, vino y rojo.
+- **Versión 2** (`web/v2/index.html`, ruta `/v2/`): rojo, azul y morado sobre fondos claros (blanco lavanda).
+Misma estructura y contenido; solo cambia la paleta. Se elegirá una para la exposición.
