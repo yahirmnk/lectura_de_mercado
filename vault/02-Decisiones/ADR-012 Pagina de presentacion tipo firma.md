@@ -11,7 +11,7 @@ Se quería una entrada al sistema con presentación profesional, como la de una 
 ## Decisión
 - Página estática `web/index.html` (HTML + CSS + JS mínimo, sin frameworks) servida por un contenedor `nginx` en el puerto 80 de la misma EC2.
 - Los botones calculan la URL del simulador con el mismo host (`:8501/simulador`, `?ui=basic` para el modo sencillo) y de la API (`:8000/docs`).
-- Paleta propia de la página: negro, rojo, vino, azul, hueso y café con leche (secciones oscuras y claras alternadas). Elemento distintivo: el abanico de escenarios en la portada.
+- Paleta propia de la página: negro, rojo, vino, azul, hueso y café con leche (sin fondos negros: hueso, café con leche, azul y vino alternados). Elemento distintivo: el abanico de escenarios en la portada.
 - Contenido honesto: sin testimonios ni cifras de clientes inventadas; las cifras mostradas salen del propio sistema (inflación vs CETES). Aviso de que es un proyecto académico, no una entidad registrada ante la CNBV, y no asesoría financiera.
 
 ## Consecuencias
