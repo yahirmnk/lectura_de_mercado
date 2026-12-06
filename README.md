@@ -61,7 +61,7 @@ uv run alembic upgrade head              # 4. tablas
 uv run uvicorn api.main:app --port 8000  # 5. API  → http://localhost:8000/docs
 uv run streamlit run app/main.py         # 6. app  → http://localhost:8501
 ```
-Todo con Docker: `docker compose up -d --build`.
+Todo con Docker: `docker compose up -d --build` → presentación en `http://localhost`, simulador en `:8501` y API en `:8000/docs`.
 
 ## Pruebas y calidad
 ```bash
@@ -79,6 +79,7 @@ uv run ruff check . && uv run ruff format --check .
 | `migrations/` | Migraciones de Alembic |
 | `app/` | Streamlit: páginas, componentes, tema e idiomas |
 | `scripts/` | Sincronización con S3 y arranque de la API en Docker |
+| `web/` | Página de presentación (landing) servida con nginx en el puerto 80 |
 | `tests/` | Pruebas con pytest |
 | `docs/` | Reporte ejecutivo, manual técnico, despliegue y capturas |
 | `vault/` | Bóveda de Obsidian (memoria del proyecto) |

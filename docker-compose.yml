@@ -55,5 +55,14 @@ services:
       api:
         condition: service_healthy
 
+  web:
+    # Página de presentación (landing) en el puerto 80; enlaza al simulador (:8501) y la API (:8000).
+    image: nginx:1.27-alpine
+    restart: always
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+    ports:
+      - "80:80"
+
 volumes:
   pgdata:

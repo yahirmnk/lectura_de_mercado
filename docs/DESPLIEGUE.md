@@ -53,6 +53,7 @@ En la consola (botón **AWS** del Learner Lab), región **N. Virginia (us-east-1
 | Tipo | Puerto | Origen |
 |---|---|---|
 | SSH | 22 | My IP |
+| HTTP | 80 | Anywhere (0.0.0.0/0) |
 | Custom TCP | 8000 | Anywhere (0.0.0.0/0) |
 | Custom TCP | 8501 | Anywhere (0.0.0.0/0) |
 
@@ -131,6 +132,7 @@ docker compose logs api --tail 30
 curl -s localhost:8000/salud
 ```
 `/salud` debe mostrar `"modelo_cargado": true`. En tu navegador:
+- Página de presentación: `http://IP` (botón «Abrir simulador»)
 - Interfaz: `http://IP:8501`
 - API (Swagger): `http://IP:8000/docs`
 
@@ -140,7 +142,7 @@ curl -s localhost:8000/salud
 
 1. **30 min antes:** Learner Lab → **Start Lab** → EC2 → la instancia `proyectaia` → **Instance state → Start**.
 2. Espera 2–3 minutos: Docker levanta todo solo (`restart: always`). La Elastic IP no cambia.
-3. Abre `http://IP:8501` y `http://IP:8000/docs`.
+3. Abre `http://IP` (presentación), `http://IP:8501` y `http://IP:8000/docs`.
 4. Usa el asistente (Gemini) **una sola vez** antes de exponer: la cuota gratuita es limitada.
 5. Ten a la mano el video de respaldo.
 
