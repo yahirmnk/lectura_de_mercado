@@ -62,7 +62,7 @@ services:
     volumes:
       - ./web:/usr/share/nginx/html:ro
     ports:
-      - "80:80"
+      - "${WEB_PORT:-80}:80"
 
 volumes:
   pgdata:
