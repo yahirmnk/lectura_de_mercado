@@ -9,7 +9,7 @@ Proyecto final de *Extracción de Conocimiento en Bases de Datos* · 9° cuatrim
 ## Qué hace
 Una persona sin experiencia financiera elige **monto, plazo e instrumento** (S&P 500, Nasdaq, ETFs, acciones o CETES) y ProyectaIA le muestra **escenarios realistas** en lugar de una cifra prometida:
 
-- **Pesimista (P10), central (P50) y optimista (P90)**, con la **probabilidad de perder dinero**.
+- **Bajista (P10), base (P50) y alcista (P90)**, con la **probabilidad de perder dinero**.
 - Comparación contra **CETES 28** y contra la **inflación de México**.
 - Perfil de riesgo de cada instrumento (conservador, moderado, agresivo) con **K-Means**.
 - Explicación en lenguaje sencillo generada por un **LLM (Gemini)**, en español o inglés.

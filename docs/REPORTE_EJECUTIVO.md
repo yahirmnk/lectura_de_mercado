@@ -26,7 +26,7 @@ _Para Puebla: agregar el indicador estatal de la ENIF 2024 (microdatos por entid
 
 ## 2. Solución
 ProyectaIA es una plataforma web gratuita donde cualquier persona elige **monto, plazo e instrumento** (S&P 500, Nasdaq, ETFs, acciones o CETES) y obtiene, en lugar de una promesa:
-- **Tres escenarios**: pesimista (P10), central (P50) y optimista (P90).
+- **Tres escenarios**: bajista (P10), base (P50) y alcista (P90).
 - La **probabilidad de perder dinero**.
 - La comparación contra **CETES** y contra la **inflación**.
 - Su **perfil de riesgo** (conservador, moderado, agresivo).
@@ -46,7 +46,7 @@ ProyectaIA es una plataforma web gratuita donde cualquier persona elige **monto,
 | Mediana a 12 meses | No supera al método histórico: predecir la tendencia central del mercado es muy difícil, y por eso el sistema muestra rangos y no cifras exactas |
 | Corto plazo | A 1 mes el modelo **gana** al método histórico; a 3 meses empata |
 | Perfiles de riesgo | 3 perfiles con K-Means (Silueta 0.51, Davies-Bouldin 0.62) |
-| Estrategia cuantitativa | Usar el escenario pesimista como filtro de crisis igualó a "comprar y mantener" en 2022–2025 y lo superó en el periodo histórico gracias a la crisis de 2008 |
+| Estrategia cuantitativa | Usar el escenario bajista como filtro de crisis igualó a "comprar y mantener" en 2022–2025 y lo superó en el periodo histórico gracias a la crisis de 2008 |
 
 **Conclusión:** el aporte del sistema no es adivinar el mercado, sino **medir el riesgo de forma honesta** y comunicarlo de manera comprensible.
 
