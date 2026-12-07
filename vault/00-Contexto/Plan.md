@@ -1,6 +1,6 @@
 ---
 tags: [contexto, plan]
-actualizado: 2026-11-28
+actualizado: 2026-12-07
 ---
 # Plan de trabajo (exposición: miércoles 2 de diciembre)
 
@@ -33,14 +33,14 @@ Regla: primero que todo funcione de punta a punta, después pulir.
 - [x] Tema futurista aplicado en todas las páginas
 - [x] Asistente LLM funcionando (Gemini, con respaldo y plantilla)
 
-## Domingo 29 nov · Despliegue (S3 + EC2 en Learner Lab)
-- [ ] Iniciar el Lab y copiar las credenciales temporales a `~/.aws/credentials`
-- [ ] Bucket S3 en `us-east-1`. Activar `s3_upload_enabled` y subir `raw/`, `processed/` y `models/v1` + `models/v2`
-- [ ] Docker: montar `models/` y `data/processed/` en el contenedor de la API (o leerlos desde S3) y correr `alembic upgrade head` al arrancar
-- [ ] Probar `docker compose up -d --build` completo en local (db + api + app)
-- [ ] EC2 Ubuntu con `LabInstanceProfile`, Security Groups (22, 8000, 8501) y Elastic IP
-- [ ] `.env` en EC2 (sin llaves de AWS; con `GEMINI_API_KEY`) y `restart: always`
-- [ ] URL pública operativa: probar /docs y las 5 páginas desde otra red
+## Domingo 29 nov · Despliegue (S3 + EC2 en Learner Lab) · Terminado el 7 dic, ver [[2026-12-07]]
+- [x] Iniciar el Lab y copiar las credenciales temporales a `~/.aws/credentials`
+- [x] Bucket S3 en `us-east-1`. Activar `s3_upload_enabled` y subir `raw/`, `processed/` y `models/v1` + `models/v2`
+- [x] Docker: montar `models/` y `data/processed/` en el contenedor de la API (o leerlos desde S3) y correr `alembic upgrade head` al arrancar
+- [x] Probar `docker compose up -d --build` completo en local (db + api + app)
+- [x] EC2 Ubuntu con `LabInstanceProfile`, Security Groups (22, 8000, 8501) y Elastic IP
+- [x] `.env` en EC2 (sin llaves de AWS; con `GEMINI_API_KEY`) y `restart: always`
+- [x] URL pública operativa: probar /docs y las 5 páginas desde otra red
 - [ ] Revisión del bloque con `rubric-reviewer`
 
 ## Lunes 30 nov · Pulido y documentación
