@@ -385,3 +385,12 @@ def test_modo_basico_en_ingles(api_falsa) -> None:  # noqa: ANN001
     html = _html(at)
     assert "Most likely" in html and "In a nutshell" in html
     assert any(b.label == "Professional mode" for b in at.button)
+
+
+@pytest.mark.parametrize("pagina", PAGINAS)
+def test_enlace_a_la_pagina_principal(api_falsa, pagina: str) -> None:  # noqa: ANN001
+    at = _abrir_con(pagina)
+    assert not at.exception
+    html = _html(at)
+    assert 'class="pa-volver-inicio"' in html
+    assert "Volver a la página principal" in html

@@ -1422,6 +1422,7 @@ _ESTRATEGIA: dict[str, tuple[str, str]] = {
 # Modo básico: lenguaje cotidiano para personas sin experiencia invirtiendo.
 _BASICO: dict[str, tuple[str, str]] = {
     "nav.basico": ("Menú", "Menu"),
+    "lateral.pagina_principal": ("‹ Volver a la página principal", "‹ Back to the home page"),
     "lateral.modo_basico": ("Modo básico", "Basic mode"),
     "lateral.modo_basico_ayuda": (
         "Muestra solo lo esencial, con palabras sencillas y botones grandes. "

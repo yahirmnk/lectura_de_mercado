@@ -250,6 +250,10 @@ class Settings(BaseSettings):
     llm_max_retries: int = 0
 
     api_url: str = "http://localhost:8000"
+    # Página de presentación (nginx). Si landing_url está vacío, se arma con el host del navegador
+    # y web_port (80 en EC2; 8080 en Windows si el 80 está ocupado).
+    landing_url: str = ""
+    web_port: int = 80
     # --- API ---
     db_connect_timeout_s: int = 3  # para que /salud no se quede colgado si la BD está caída
     db_echo: bool = False

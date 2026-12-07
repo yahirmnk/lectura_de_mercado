@@ -26,6 +26,7 @@ from app.components.theme import (  # noqa: E402
     titulo_lateral,
 )
 from app.i18n import IDIOMA_PREDETERMINADO, IDIOMAS, t  # noqa: E402
+from core.config import get_settings  # noqa: E402
 
 PAGINAS = Path(__file__).resolve().parent / "paginas"
 
@@ -47,6 +48,21 @@ def iniciar_preferencias() -> None:
         pedido_ui = str(st.query_params.get("ui", UI_PREDETERMINADO)).lower()
         estado["modo_basico"] = pedido_ui == "basic"
     estado["uiMode"] = "basic" if estado["modo_basico"] else "pro"
+
+
+def url_pagina_principal() -> str:
+    """URL de la página de presentación en el mismo servidor desde el que se abrió el simulador."""
+    cfg = get_settings()
+    if cfg.landing_url:
+        return cfg.landing_url
+    host = ""
+    try:
+        host = st.context.headers.get("host", "") or ""
+    except Exception:  # noqa: BLE001 - sin contexto de navegador (pruebas)
+        host = ""
+    nombre = host.split(":")[0] if host else "localhost"
+    puerto = "" if cfg.web_port == 80 else f":{cfg.web_port}"
+    return f"http://{nombre}{puerto}/"
 
 
 def volver_a_pro() -> None:
@@ -135,6 +151,11 @@ if BASICO:
 navegacion = st.navigation(PAGINAS_NAV)
 
 with st.sidebar:
+    st.markdown(
+        f'<a class="pa-volver-inicio" href="{url_pagina_principal()}" target="_self">'
+        f"{t('lateral.pagina_principal')}</a>",
+        unsafe_allow_html=True,
+    )
     titulo_lateral(t("lateral.preferencias"))
     st.toggle(
         t("lateral.modo_basico"),

@@ -402,3 +402,11 @@ section[data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: var(--p
 @media (prefers-reduced-motion: reduce) {
   .pa-ticker-track, .pa-live::before { animation: none; }
 }
+
+/* Enlace a la página de presentación (arriba de la barra lateral) */
+.pa-volver-inicio {
+  display: block; margin: 0 0 0.9rem; padding: 0.55rem 0.8rem; border-radius: 10px;
+  border: 1px solid var(--pa-border); color: var(--pa-text) !important; text-decoration: none !important;
+  font-weight: 600; font-size: 0.92rem;
+}
+.pa-volver-inicio:hover { border-color: var(--pa-primary); color: var(--pa-primary) !important; }
