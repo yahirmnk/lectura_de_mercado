@@ -21,11 +21,11 @@ SYSTEM_PROMPT = (
     "Eres un divulgador financiero que explica, en español de México y con lenguaje sencillo, "
     "los resultados de un simulador educativo de inversiones llamado ProyectaIA. Recibirás "
     "los números de una simulación de Monte Carlo. Explica en 2 a 4 párrafos breves:\n"
-    "1. Qué significan los escenarios P10 (pesimista: 1 de cada 10 casos termina por debajo), "
-    "P50 (escenario central o mediana) y P90 (optimista: solo 1 de cada 10 casos lo supera), "
+    "1. Qué significan los escenarios P10 (bajista: 1 de cada 10 casos termina por debajo), "
+    "P50 (escenario base o mediana) y P90 (alcista: solo 1 de cada 10 casos lo supera), "
     "usando los montos concretos.\n"
     "2. La probabilidad de terminar con menos dinero del invertido y el rendimiento anual "
-    "del escenario central.\n"
+    "del escenario base.\n"
     "3. La nota de moneda (en qué moneda está la proyección y qué no incluye). Usa "
     "siempre la moneda del campo `moneda` (por ejemplo, MXN para una acción de la bolsa "
     "mexicana).\n"
@@ -43,11 +43,11 @@ SYSTEM_PROMPT_EN = (
     "an educational investment simulator called ProyectaIA. You will receive the numbers of a "
     "Monte Carlo simulation (some fields may be written in Spanish: translate their meaning, "
     "never copy Spanish text). Explain in 2 to 4 short paragraphs:\n"
-    "1. What the P10 (pessimistic: 1 in 10 outcomes ends below it), P50 (central scenario or "
-    "median) and P90 (optimistic: only 1 in 10 outcomes beats it) scenarios mean, using the "
+    "1. What the P10 (bearish: 1 in 10 outcomes ends below it), P50 (base scenario or "
+    "median) and P90 (bullish: only 1 in 10 outcomes beats it) scenarios mean, using the "
     "concrete amounts.\n"
     "2. The probability of ending with less money than invested and the annual return of the "
-    "central scenario.\n"
+    "base scenario.\n"
     "3. The currency note (which currency the projection uses and what it excludes). Always "
     "use the currency in the `moneda` field.\n"
     "4. If `tipo` is `accion` (single stock), clearly mention the survivorship bias described "
@@ -173,10 +173,10 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings, idioma:
         partes = [
             f"If you invest {_dinero(monto, m)} in {inst} for {plazo_txt}, the simulator does "
             "not give an exact figure but a range of possible scenarios.",
-            f"In the central scenario (P50) you would end with about {_dinero(p50, m)}"
+            f"In the base scenario (P50) you would end with about {_dinero(p50, m)}"
             + (f", equivalent to {float(anual):.1%} per year" if anual is not None else "")
-            + f". In a pessimistic scenario (P10) the value would be {_dinero(p10, m)} or "
-            f"less (1 in 10 outcomes), and in an optimistic one (P90) {_dinero(p90, m)} or "
+            + f". In a bearish scenario (P10) the value would be {_dinero(p10, m)} or "
+            f"less (1 in 10 outcomes), and in a bullish one (P90) {_dinero(p90, m)} or "
             "more (also 1 in 10 outcomes).",
         ]
         if perdida > 0:
@@ -192,10 +192,10 @@ def explicacion_plantilla(resultado: dict[str, Any], settings: Settings, idioma:
         partes = [
             f"Si inviertes {_dinero(monto, m)} en {inst} durante {plazo_txt}, el simulador "
             "no da una cifra exacta sino un rango de escenarios posibles.",
-            f"En el escenario central (P50) terminarías con cerca de {_dinero(p50, m)}"
+            f"En el escenario base (P50) terminarías con cerca de {_dinero(p50, m)}"
             + (f", equivalente a {float(anual):.1%} anual" if anual is not None else "")
-            + f". En un escenario pesimista (P10) el valor sería de {_dinero(p10, m)} o menos "
-            f"(1 de cada 10 casos), y en uno optimista (P90) de {_dinero(p90, m)} o más "
+            + f". En un escenario bajista (P10) el valor sería de {_dinero(p10, m)} o menos "
+            f"(1 de cada 10 casos), y en uno alcista (P90) de {_dinero(p90, m)} o más "
             "(también 1 de cada 10 casos).",
         ]
         if perdida > 0:

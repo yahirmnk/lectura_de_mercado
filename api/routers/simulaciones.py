@@ -68,7 +68,7 @@ def horizontes(estado: Annotated[EstadoModelos, Depends(get_estado)]) -> Horizon
         "siguientes con el baseline propio. WALMEX.MX se proyecta en MXN. La respuesta trae "
         "`nota_sesgo` (sesgo de supervivencia); en el resto de instrumentos es None.\n\n"
         "Devuelve escenarios P10/P50/P90, probabilidad de pérdida, rendimiento anualizado del "
-        "escenario central, `horizonte`, `plazo_meses`, `tipo`, `moneda`, trayectorias para "
+        "escenario base, `horizonte`, `plazo_meses`, `tipo`, `moneda`, trayectorias para "
         "graficar y supuestos. Se guarda en la BD. Herramienta educativa. No constituye "
         "asesoría financiera."
     ),

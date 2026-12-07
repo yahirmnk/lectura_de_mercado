@@ -83,7 +83,7 @@ def test_figuras_se_construyen() -> None:
     cetes = simulacion(1000, 3, "CETES28")
     fig = g.abanico(sim, 0.04, cetes, mostrar_muestras=True)
     nombres = {t.name for t in fig.data}
-    assert "● Central (P50)" in nombres and "CETES 28 (mismo monto, MXN)" in nombres
+    assert "● Base (P50)" in nombres and "CETES 28 (mismo monto, MXN)" in nombres
     assert fig.layout.template.layout.paper_bgcolor is not None
     assert fig.layout.paper_bgcolor == "rgba(0,0,0,0)"
     assert len(g.mapa_riesgo(INSTRUMENTOS).data) == 2  # dos perfiles: moderado y conservador

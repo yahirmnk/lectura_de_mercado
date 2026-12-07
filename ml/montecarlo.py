@@ -684,7 +684,7 @@ def simular(
             "Año 1: cuantiles del modelo con las condiciones actuales del índice; años "
             f"siguientes: {settings.mc_following_years} (cuantiles históricos). "
             "Split-normal en log-rendimiento, años i.i.d.; rendimiento de precio en USD sin "
-            "dividendos ni comisiones. Por qué el escenario central sube más el primer año: "
+            "dividendos ni comisiones. Por qué el escenario base sube más el primer año: "
             "(1) el año 1 usa la predicción del modelo para las condiciones actuales, que hoy "
             "es algo más optimista que el histórico; y (2) sobre todo, los rendimientos "
             "anuales tienen caídas fuertes ocasionales (asimetría negativa): un solo año "

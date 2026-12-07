@@ -397,12 +397,12 @@ _INICIO: dict[str, tuple[str, str]] = {
         "En México los precios suben <b>{pi}</b> al año (inflación anual del INPC). Si guardas "
         "tu dinero sin rendimiento, cada año compras menos con él. Invertir puede proteger tu "
         "ahorro, pero todo rendimiento viene con <b>incertidumbre</b>: ProyectaIA no promete "
-        "una cifra, te muestra <b>escenarios</b> (pesimista, central y optimista) y la "
+        "una cifra, te muestra <b>escenarios</b> (bajista, base y alcista) y la "
         "probabilidad de perder.",
         "In Mexico prices rise <b>{pi}</b> a year (annual CPI inflation). If you keep your "
         "money without any return, every year it buys less. Investing can protect your "
         "savings, but every return comes with <b>uncertainty</b>: ProyectaIA does not promise "
-        "a figure, it shows you <b>scenarios</b> (pessimistic, central and optimistic) and the "
+        "a figure, it shows you <b>scenarios</b> (bearish, base and bullish) and the "
         "probability of losing money.",
     ),
     "inicio.indicadores": (
@@ -581,9 +581,9 @@ _SIMULADOR: dict[str, tuple[str, str]] = {
         "Acción individual · sesgo de supervivencia y riesgo concentrado",
         "Single stock · survivorship bias and concentrated risk",
     ),
-    "kpi.p10": ("Pesimista (P10)", "Pessimistic (P10)"),
-    "kpi.p50": ("Central (P50)", "Central (P50)"),
-    "kpi.p90": ("Optimista (P90)", "Optimistic (P90)"),
+    "kpi.p10": ("Bajista (P10)", "Bearish (P10)"),
+    "kpi.p50": ("Base (P50)", "Base (P50)"),
+    "kpi.p90": ("Alcista (P90)", "Bullish (P90)"),
     "kpi.total": ("{v} total", "{v} total"),
     "kpi.en_plazo": ("{v} en {plazo}", "{v} in {plazo}"),
     "kpi.total_anual": ("{v} total · {a} anual", "{v} total · {a} per year"),
@@ -644,7 +644,7 @@ _SIMULADOR: dict[str, tuple[str, str]] = {
         "Monto que compra lo mismo que hoy al final del plazo.",
         "Amount that buys the same as today at the end of the term.",
     ),
-    "sim.kpi.vs_inflacion": ("Escenario central vs inflación", "Central scenario vs inflation"),
+    "sim.kpi.vs_inflacion": ("Escenario base vs inflación", "Base scenario vs inflation"),
     "sim.kpi.le_gana": ("▲ Le gana", "▲ Beats it"),
     "sim.kpi.no_le_gana": ("▼ No le gana", "▼ Does not beat it"),
     "sim.kpi.real_plazo": ("{v} real en el plazo", "{v} real over the term"),
@@ -661,9 +661,9 @@ _SIMULADOR: dict[str, tuple[str, str]] = {
         "turn on the comparison in the filters",
     ),
     "tabla.escenario": ("Escenario", "Scenario"),
-    "tabla.p10": ("Pesimista P10", "Pessimistic P10"),
-    "tabla.p50": ("Central P50", "Central P50"),
-    "tabla.p90": ("Optimista P90", "Optimistic P90"),
+    "tabla.p10": ("Bajista P10", "Bearish P10"),
+    "tabla.p50": ("Base P50", "Base P50"),
+    "tabla.p90": ("Alcista P90", "Bullish P90"),
     "tabla.valor_final": ("Valor final ({moneda})", "Final value ({moneda})"),
     "tabla.rend_total": ("Rend. total", "Total return"),
     "tabla.rend_real": ("Rend. real", "Real return"),
@@ -690,9 +690,9 @@ _SIMULADOR: dict[str, tuple[str, str]] = {
         "Rango P10–P90 (8 de cada 10 escenarios)",
         "P10–P90 range (8 in 10 scenarios)",
     ),
-    "graf.p90": ("▲ Optimista (P90)", "▲ Optimistic (P90)"),
-    "graf.p10": ("▼ Pesimista (P10)", "▼ Pessimistic (P10)"),
-    "graf.p50": ("● Central (P50)", "● Central (P50)"),
+    "graf.p90": ("▲ Alcista (P90)", "▲ Bullish (P90)"),
+    "graf.p10": ("▼ Bajista (P10)", "▼ Bearish (P10)"),
+    "graf.p50": ("● Base (P50)", "● Base (P50)"),
     "graf.inflacion": (
         "Inflación México (mismo poder de compra)",
         "Mexico inflation (same purchasing power)",
@@ -713,9 +713,9 @@ _COMPARADOR: dict[str, tuple[str, str]] = {
         "Single stocks · survivorship bias and concentrated risk",
     ),
     "comp.orden": ("Ordenar resultados por", "Sort results by"),
-    "comp.orden.p50": ("Central (P50)", "Central (P50)"),
+    "comp.orden.p50": ("Base (P50)", "Base (P50)"),
     "comp.orden.prob": ("Probabilidad de pérdida", "Probability of loss"),
-    "comp.orden.p10": ("Pesimista (P10)", "Pessimistic (P10)"),
+    "comp.orden.p10": ("Bajista (P10)", "Bearish (P10)"),
     "comp.ninguno": (
         "Ningún instrumento cumple los filtros elegidos. Quita alguno para continuar.",
         "No instrument matches the selected filters. Remove one to continue.",
@@ -791,7 +791,7 @@ _COMPARADOR: dict[str, tuple[str, str]] = {
         "do not guarantee future returns.",
     ),
     "graf.rango_corto": ("Rango P10–P90", "P10–P90 range"),
-    "graf.central": ("Central (P50)", "Central (P50)"),
+    "graf.central": ("Base (P50)", "Base (P50)"),
     "graf.rend_total_eje": (
         "Rendimiento total al final del plazo (%)",
         "Total return at the end of the term (%)",
@@ -918,7 +918,7 @@ _MODELO: dict[str, tuple[str, str]] = {
         "- **Pinball loss:** error propio de los cuantiles (P10, P50, P90): castiga más "
         "quedarse corto en el lado equivocado. Menor es mejor.\n"
         "- **Cobertura P10–P90:** porcentaje de casos reales que cayeron dentro del rango "
-        "pesimista-optimista. Lo ideal es 80 %: mucho más significa un rango demasiado ancho "
+        "bajista-alcista. Lo ideal es 80 %: mucho más significa un rango demasiado ancho "
         "(poco informativo) y mucho menos, uno demasiado optimista.",
         "- **Baseline:** predicting with the index's historical quantiles (what happened in "
         "the past), without machine learning. It is the yardstick the model is measured "
@@ -929,7 +929,7 @@ _MODELO: dict[str, tuple[str, str]] = {
         "- **Pinball loss:** the error specific to quantiles (P10, P50, P90): it penalizes "
         "falling short on the wrong side more. Lower is better.\n"
         "- **P10–P90 coverage:** percentage of real cases that fell inside the "
-        "pessimistic-optimistic range. The ideal is 80%: much more means a range that is too "
+        "bearish-bullish range. The ideal is 80%: much more means a range that is too "
         "wide (not informative) and much less, one that is too optimistic.",
     ),
     "mod.test_t": (
@@ -1160,8 +1160,8 @@ _MODELO: dict[str, tuple[str, str]] = {
 
 _ESTRATEGIA: dict[str, tuple[str, str]] = {
     "est.subtitulo": (
-        "Estrategia con el escenario pesimista (P10) · backtest histórico educativo",
-        "Strategy with the pessimistic scenario (P10) · educational historical backtest",
+        "Estrategia con el escenario bajista (P10) · backtest histórico educativo",
+        "Strategy with the bearish scenario (P10) · educational historical backtest",
     ),
     "est.filtros": ("Estrategia", "Strategy"),
     "est.activo": ("Activo", "Asset"),
@@ -1183,7 +1183,7 @@ _ESTRATEGIA: dict[str, tuple[str, str]] = {
     "est.b.version": ("Versión {v}", "Version {v}"),
     "est.regla_t": ("La regla, en pocas palabras", "The rule, in a nutshell"),
     "est.regla": (
-        "Cada fin de mes se mira el escenario pesimista (P10) que el modelo predice para los "
+        "Cada fin de mes se mira el escenario bajista (P10) que el modelo predice para los "
         "próximos {h} del {activo}. Si ese P10 es mejor que {u}, el dinero se queda invertido "
         "en el índice; si es peor, se pasa a CETES 28 hasta el siguiente mes. Cada cambio "
         "entre índice y CETES cuesta 0.1 %.\n"
@@ -1191,7 +1191,7 @@ _ESTRATEGIA: dict[str, tuple[str, str]] = {
         "datos que ya existían en cada fecha. El horizonte y el umbral se eligieron "
         "únicamente con el periodo de validación; el test se evaluó una sola vez con esa "
         "regla congelada.",
-        "At each month end we look at the pessimistic scenario (P10) the model predicts for "
+        "At each month end we look at the bearish scenario (P10) the model predicts for "
         "the next {h} of the {activo}. If that P10 is better than {u}, the money stays "
         "invested in the index; if it is worse, it moves to CETES 28 until the next month. "
         "Each switch between the index and CETES costs 0.1%.\n"
@@ -1238,11 +1238,11 @@ _ESTRATEGIA: dict[str, tuple[str, str]] = {
     "est.lectura_tit": ("{p} · {activo} en {moneda}", "{p} · {activo} in {moneda}"),
     "est.clave_filtro": (
         "El P10 funciona como filtro de estrés extremo, no como market timing: la regla casi "
-        "nunca opera y solo saca el dinero del índice cuando el escenario pesimista es muy "
+        "nunca opera y solo saca el dinero del índice cuando el escenario bajista es muy "
         "malo. Umbrales más exigentes (más cercanos a 0 %) generan muchas operaciones y, "
         "después de costos, empeoran el resultado en validación.",
         "The P10 works as an extreme-stress filter, not as market timing: the rule almost "
-        "never trades and only takes the money out of the index when the pessimistic "
+        "never trades and only takes the money out of the index when the bearish "
         "scenario is very bad. Stricter thresholds (closer to 0%) generate many trades and, "
         "after costs, worsen the validation result.",
     ),

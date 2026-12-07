@@ -143,9 +143,9 @@ class SimulacionOut(BaseModel):
     plazo_meses: float = Field(
         ..., description="Plazo efectivo en meses (12 * plazo_anios en largo).", examples=[36]
     )
-    p10: float = Field(..., description="Escenario pesimista: valor final percentil 10.")
-    p50: float = Field(..., description="Escenario central: valor final mediano.")
-    p90: float = Field(..., description="Escenario optimista: valor final percentil 90.")
+    p10: float = Field(..., description="Escenario bajista: valor final percentil 10.")
+    p50: float = Field(..., description="Escenario base: valor final mediano.")
+    p90: float = Field(..., description="Escenario alcista: valor final percentil 90.")
     media: float | None = Field(None, description="Valor final promedio simulado.")
     prob_perdida: float = Field(..., description="Probabilidad de terminar con menos del monto.")
     rendimiento_total: dict[str, float] | None = Field(
