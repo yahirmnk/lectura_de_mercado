@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ProyectaIA · Mira tus futuros posibles antes de invertir</title>
-<meta name="description" content="ProyectaIA proyecta con machine learning lo que podrías ganar o perder al invertir en CETES, índices, ETFs y acciones. Proyecto académico de UTBIS Puebla.">
+<meta name="description" content="ProyectaIA proyecta con machine learning lo que podrías ganar o perder al invertir en CETES, índices, ETFs y acciones. Proyecto escolar universitario.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -337,7 +337,7 @@
   <div class="contenedor pie">
     <div>
       <h4>Aviso importante</h4>
-      <p>ProyectaIA es un proyecto académico de la materia Extracción de Conocimiento en Bases de Datos, Ingeniería en Desarrollo y Gestión de Software, UTBIS Puebla. No es una entidad financiera ni un asesor de inversiones registrado ante la CNBV, y no capta ni administra recursos.</p>
+      <p>ProyectaIA es un proyecto escolar universitario. No es una entidad financiera ni un asesor de inversiones registrado ante la CNBV, y no capta ni administra recursos.</p>
       <p>Herramienta educativa. No constituye asesoría financiera. Los escenarios son estimaciones basadas en datos históricos y no garantizan resultados futuros.</p>
     </div>
     <div>
@@ -345,7 +345,6 @@
       <ul>
         <li><a data-destino="simulador" href="http://localhost:8501/simulador">Simulador</a></li>
         <li><a data-destino="basico" href="http://localhost:8501/simulador?ui=basic">Simulador en modo sencillo</a></li>
-        <li><a data-destino="api" href="http://localhost:8000/docs">API para desarrolladores</a></li>
       </ul>
     </div>
   </div>
@@ -361,8 +360,7 @@
       simulador: app + "/simulador",
       basico: app + "/simulador?ui=basic",
       comparador: app + "/comparador",
-      asistente: app + "/asistente",
-      api: protocolo + "//" + host + ":8000/docs"
+      asistente: app + "/asistente"
     };
     document.querySelectorAll("[data-destino]").forEach(function (enlace) {
       var destino = rutas[enlace.getAttribute("data-destino")];

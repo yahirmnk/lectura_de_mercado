@@ -10,9 +10,9 @@ Se quería una entrada al sistema con presentación profesional, como la de una 
 
 ## Decisión
 - Página estática `web/index.html` (HTML + CSS + JS mínimo, sin frameworks) servida por un contenedor `nginx` en el puerto 80 de la misma EC2.
-- Los botones calculan la URL del simulador con el mismo host (`:8501/simulador`, `?ui=basic` para el modo sencillo) y de la API (`:8000/docs`).
+- Los botones calculan la URL del simulador con el mismo host (`:8501/simulador`, `?ui=basic` para el modo sencillo) . Sin enlace a la API en la página.
 - Paleta: rojo, azul y morado sobre fondos claros (versión 2, ver abajo). Elemento distintivo: el abanico de escenarios en la portada.
-- Contenido honesto: sin testimonios ni cifras de clientes inventadas; las cifras mostradas salen del propio sistema (inflación vs CETES). Aviso de que es un proyecto académico, no una entidad registrada ante la CNBV, y no asesoría financiera.
+- Contenido honesto: sin testimonios ni cifras de clientes inventadas; las cifras mostradas salen del propio sistema (inflación vs CETES). Aviso de que es un proyecto escolar universitario (sin nombrar la universidad ni la materia), no una entidad registrada ante la CNBV, y no asesoría financiera.
 
 ## Consecuencias
 - Requiere abrir el puerto 80 en el security group.
